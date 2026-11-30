@@ -58,3 +58,9 @@ sysinfo.txt
 
 # Crashlytics generated file
 crashlytics-build.properties
+
+# Entities: the cache Unity writes when it bakes a subscene (e.g. after
+# importing the entities sample into a scene). After the .meta rule above, so
+# its .meta is ignored too.
+/[Aa]ssets/SceneDependencyCache/
+/[Aa]ssets/SceneDependencyCache.meta
