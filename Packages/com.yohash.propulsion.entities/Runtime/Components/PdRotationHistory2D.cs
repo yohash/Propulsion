@@ -36,8 +36,10 @@ namespace Yohash.Propulsion.Entities
   ///
   /// If you <i>jump</i> the target angle (snap to a new heading, or switch targets), that one
   /// step reads as a very fast turn, and the body gets a kick for one step. To avoid it, set
-  /// <see cref="Initialized"/> to false whenever you jump the target. The next step then
-  /// derives zero, and derivation resumes normally from there. (A jump of more than 180 degrees
+  /// <see cref="Initialized"/> to false whenever you jump the target. On the next step nothing
+  /// is derived: TargetAngularVelocity keeps its current value, and derivation resumes normally
+  /// from the new target. A rotation controller created with <c>PdRotation2D.WithTarget</c> can
+  /// therefore start turning at the angular velocity given. (A jump of more than 180 degrees
   /// can't be told apart from a turn the other way, which is one more reason to reset.)
   ///
   /// ACCURACY
@@ -49,7 +51,8 @@ namespace Yohash.Propulsion.Entities
   ///
   /// Set the target angle in a system that runs before the backend's system group (for
   /// ECSPhysics2D: <c>[UpdateBefore(typeof(Propulsion2DSystemGroup))]</c>, inside
-  /// FixedStepSimulationSystemGroup). Derivation runs first inside that group, then control.
+  /// FixedStepSimulationSystemGroup). Inside that group, target initialisation runs first,
+  /// then derivation, then control.
   ///
   /// This is an enableable component: disabling it pauses derivation and leaves
   /// TargetAngularVelocity alone. Re-enabling it resumes from <see cref="PreviousTarget"/>, so
@@ -62,8 +65,9 @@ namespace Yohash.Propulsion.Entities
 
     /// <summary>
     /// False until the first derivation, and whenever you set it to false: the next step then
-    /// derives an angular velocity of zero instead of a jump. Set it to false after snapping to
-    /// a new heading.
+    /// keeps the current TargetAngularVelocity and only records the target, instead of deriving a
+    /// jump. Set it to false after snapping to a new heading. (Target initialisation resets it
+    /// too.)
     /// </summary>
     public bool Initialized;
   }

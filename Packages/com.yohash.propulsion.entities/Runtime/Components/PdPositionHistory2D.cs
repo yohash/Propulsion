@@ -40,8 +40,15 @@ namespace Yohash.Propulsion.Entities
   /// time. If you <i>jump</i> the target (teleport it, or switch to a different target far
   /// away), that one step reads as an enormous velocity, and the body gets a violent kick for
   /// one step. To avoid it, set <see cref="Initialized"/> to false whenever you jump the target.
-  /// The next step then derives zero, as on the very first step, and derivation resumes
-  /// normally from there.
+  /// On the next step nothing is derived: TargetVelocity keeps its current value, as on the
+  /// very first step, and derivation resumes normally from the new target.
+  ///
+  /// STARTING IN MOTION
+  ///
+  /// Because the first step keeps TargetVelocity rather than writing zero, a follower can start
+  /// moving: create the controller with <c>PdPosition2D.WithTarget(settings, target,
+  /// targetVelocity)</c>, and that velocity is used until there are two targets to derive from.
+  /// A controller started <c>AtRest</c> keeps its zero velocity.
   ///
   /// ACCURACY
   ///
@@ -52,7 +59,8 @@ namespace Yohash.Propulsion.Entities
   ///
   /// Move the target in a system that runs before the backend's system group (for ECSPhysics2D:
   /// <c>[UpdateBefore(typeof(Propulsion2DSystemGroup))]</c>, inside
-  /// FixedStepSimulationSystemGroup). Derivation runs first inside that group, then control.
+  /// FixedStepSimulationSystemGroup). Inside that group, target initialisation runs first,
+  /// then derivation, then control.
   ///
   /// This is an enableable component: disabling it (<c>SetComponentEnabled</c>) pauses
   /// derivation and leaves TargetVelocity alone, without a structural change. Re-enabling it
@@ -66,8 +74,8 @@ namespace Yohash.Propulsion.Entities
 
     /// <summary>
     /// False until the first derivation, and whenever you set it to false: the next step then
-    /// derives a velocity of zero instead of a jump. Set it to false after teleporting or
-    /// re-targeting.
+    /// keeps the current TargetVelocity and only records the target, instead of deriving a jump.
+    /// Set it to false after teleporting or re-targeting. (Target initialisation resets it too.)
     /// </summary>
     public bool Initialized;
   }
