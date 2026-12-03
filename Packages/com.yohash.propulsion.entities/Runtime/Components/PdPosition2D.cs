@@ -13,6 +13,10 @@ namespace Yohash.Propulsion.Entities
   /// The force is added to the engine's own force accumulator, so it combines with every other
   /// force on the body: gravity, contacts, explosions, force fields and your own systems.
   ///
+  /// <b>Create it with <see cref="AtRest"/> or <see cref="WithTarget"/>.</b> By default
+  /// (<see cref="TargetInitialized"/> false) the controller starts with the body at rest: on its
+  /// first step it takes its target from the body, so the body holds exactly where it is.
+  ///
   /// Write <see cref="TargetPosition"/> (and <see cref="TargetVelocity"/>, unless the entity
   /// also has a <see cref="PdPositionHistory2D"/>) from a system that runs before the backend's
   /// system group, e.g. <c>[UpdateBefore(typeof(Propulsion2DSystemGroup))]</c>.
@@ -24,7 +28,10 @@ namespace Yohash.Propulsion.Entities
     /// <summary>Frequency (Hz) and damping ratio of the response.</summary>
     public StablePdSettings Settings;
 
-    /// <summary>Where the body's centre of mass should be.</summary>
+    /// <summary>
+    /// Where the body's centre of mass should be. Overwritten on the first step unless
+    /// <see cref="TargetInitialized"/> is set, as <see cref="WithTarget"/> does.
+    /// </summary>
     public float2 TargetPosition;
 
     /// <summary>
@@ -51,7 +58,57 @@ namespace Yohash.Propulsion.Entities
     /// </summary>
     public bool CompensateGravity;
 
+    /// <summary>
+    /// False (the default): on the controller's next step, the backend sets the target from the
+    /// body itself (TargetPosition = its centre of mass, TargetVelocity = 0), resets any
+    /// <see cref="PdPositionHistory2D"/>, and sets this to true. The body starts at rest, holding
+    /// exactly where it is, with no kick, whatever its shapes.
+    ///
+    /// True: the targets are used exactly as written. <see cref="WithTarget"/> sets it.
+    ///
+    /// <b>A target written without setting this (e.g. <c>new PdPosition2D { TargetPosition = b }</c>)
+    /// is replaced on the first step.</b> Writers that update the target every step lose only
+    /// that step; a target written once is lost. Use <see cref="WithTarget"/> for those.
+    ///
+    /// Set it back to false at runtime to hold the body wherever it is then, e.g. after a
+    /// teleport.
+    /// </summary>
+    public bool TargetInitialized;
+
     /// <summary>Internal: the gains solved for the current settings and timestep.</summary>
     public PdGainsCache Cache;
+
+    /// <summary>
+    /// A controller that starts with the body <b>at rest</b>: on its first step it holds the body
+    /// exactly where it is. Move the target later from your own systems.
+    /// </summary>
+    public static PdPosition2D AtRest(in StablePdSettings settings, bool compensateGravity = true)
+    {
+      return new PdPosition2D {
+        Settings = settings,
+        CompensateGravity = compensateGravity,
+      };
+    }
+
+    /// <summary>
+    /// A controller that starts with the targets given, used exactly as written: a target to go
+    /// to and stay at (leave <paramref name="targetVelocity"/> zero), or a moving target to
+    /// follow from the start, e.g. for a body launched <b>in motion</b>.
+    /// </summary>
+    public static PdPosition2D WithTarget(
+      in StablePdSettings settings,
+      float2 targetPosition,
+      float2 targetVelocity = default,
+      bool compensateGravity = true
+    )
+    {
+      return new PdPosition2D {
+        Settings = settings,
+        TargetPosition = targetPosition,
+        TargetVelocity = targetVelocity,
+        CompensateGravity = compensateGravity,
+        TargetInitialized = true,
+      };
+    }
   }
 }

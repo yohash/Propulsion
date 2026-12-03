@@ -14,7 +14,8 @@ namespace Yohash.Propulsion.Entities.Physics2D
   /// worlds are simulated with, so derived velocities are in the same time units as the bodies'.
   /// Disabled history components are skipped.
   /// </summary>
-  [UpdateInGroup(typeof(Propulsion2DSystemGroup), OrderFirst = true)]
+  [UpdateInGroup(typeof(Propulsion2DSystemGroup))]
+  [UpdateAfter(typeof(PdTargetInitialization2DSystem))]
   [BurstCompile]
   public partial struct PdTargetVelocity2DSystem : ISystem
   {
