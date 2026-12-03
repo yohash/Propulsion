@@ -4,8 +4,9 @@ using Unity.Entities;
 namespace Yohash.Propulsion.Entities.Physics2D
 {
   /// <summary>
-  /// Runs Propulsion's 2D control each physics step: first the target-velocity derivation, then
-  /// the position and rotation controllers.
+  /// Runs Propulsion's 2D control each physics step: first target initialisation (controllers
+  /// starting at rest), then the target-velocity derivation, then the position and rotation
+  /// controllers.
   ///
   /// It sits in FixedStepSimulationSystemGroup after ECSPhysics2D has created this step's bodies
   /// and shapes (so new bodies are controlled on their first step, with their real mass), and
