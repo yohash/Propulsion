@@ -3,6 +3,7 @@ using NUnit.Framework;
 using Unity.Entities;
 using Unity.Mathematics;
 using Yohash.Propulsion.Core;
+using Yohash.Propulsion.Entities.Physics2D;
 
 namespace Yohash.Propulsion.Entities.Tests.Physics2D
 {
@@ -20,13 +21,10 @@ namespace Yohash.Propulsion.Entities.Tests.Physics2D
     [TearDown]
     public void TearDown() => test.Dispose();
 
+    // a controller with an explicit target (WithTarget), used as given from the first step
     private PdPosition2D AddPosition(Entity entity, float frequency, float damping, float2 target, bool compensateGravity)
     {
-      var controller = new PdPosition2D {
-        Settings = new StablePdSettings(frequency, damping),
-        TargetPosition = target,
-        CompensateGravity = compensateGravity,
-      };
+      var controller = PdPosition2D.WithTarget(new StablePdSettings(frequency, damping), target, float2.zero, compensateGravity);
       test.EntityManager.AddComponentData(entity, controller);
       return controller;
     }
@@ -80,10 +78,7 @@ namespace Yohash.Propulsion.Entities.Tests.Physics2D
     {
       const float frequency = 2f, damping = 0.3f;
       var ball = test.CreateBall(float2.zero, gravityScale: 0f);
-      test.EntityManager.AddComponentData(ball, new PdRotation2D {
-        Settings = new StablePdSettings(frequency, damping),
-        TargetAngle = 1f,
-      });
+      test.EntityManager.AddComponentData(ball, PdRotation2D.WithTarget(new StablePdSettings(frequency, damping), 1f));
       test.Step();
 
       var error = new float[90];
@@ -102,15 +97,9 @@ namespace Yohash.Propulsion.Entities.Tests.Physics2D
     [Test]
     public void RotationTurnsTheShortWayAcrossTheWrap()
     {
-      var ball = test.CreateBall(float2.zero, gravityScale: 0f);
-      test.EntityManager.AddComponentData(ball, new PdRotation2D {
-        Settings = new StablePdSettings(2f, 1f),
-        TargetAngle = -3f,
-      });
       // start at +3 rad: the short way to -3 is +0.28 rad through PI
-      var transform = test.EntityManager.GetComponentData<Unity.Transforms.LocalTransform>(ball);
-      transform.Rotation = quaternion.RotateZ(3f);
-      test.EntityManager.SetComponentData(ball, transform);
+      var ball = test.CreateBall(float2.zero, gravityScale: 0f, angle: 3f);
+      test.EntityManager.AddComponentData(ball, PdRotation2D.WithTarget(new StablePdSettings(2f, 1f), -3f));
       test.Step();
 
       for (int k = 0; k < 180; k++) {
@@ -171,7 +160,71 @@ namespace Yohash.Propulsion.Entities.Tests.Physics2D
 
       Assert.Less(math.length(test.CenterOfMass(ball) - target), 1e-3f, "the centre of mass is on target");
       Assert.Less(math.length(test.Origin(ball) - (target - new float2(0.5f, 0f))), 1e-3f,
-        "so the origin, where the target was baked, has moved by the offset");
+        "so the origin, given as the target, has moved by the offset");
+    }
+
+    // ******************************************************************
+    //    STARTING AT REST
+    // ******************************************************************
+
+    [Test]
+    public void ABodyAtRestWithOffsetShapesDoesNotMoveOnStart()
+    {
+      var origin = new float2(0f, 5f);
+      var ball = test.CreateBall(origin, gravityScale: 1f, shapeOffset: new float2(0.5f, 0f));
+      test.EntityManager.AddComponentData(ball, PdPosition2D.AtRest(new StablePdSettings(2f, 1f)));
+      test.Step();
+
+      var centerOfMass = origin + new float2(0.5f, 0f);
+      Assert.IsTrue(Position(ball).TargetInitialized);
+      Assert.Less(math.length(Position(ball).TargetPosition - centerOfMass), 1e-4f, "the target is the body's centre of mass");
+
+      for (int k = 0; k < 300; k++) { test.Step(); }
+      Assert.Less(math.length(test.Origin(ball) - origin), 1e-3f, "it holds exactly where it was placed");
+    }
+
+    [Test]
+    public void ABodyAtRestThatSpawnsMovingComesToRestWhereItSpawned()
+    {
+      var spawn = new float2(0f, 2f);
+      var ball = test.CreateBall(spawn, gravityScale: 0f, velocity: new float2(3f, 0f));
+      test.EntityManager.AddComponentData(ball, PdPosition2D.AtRest(new StablePdSettings(2f, 1f), compensateGravity: false));
+      for (int k = 0; k < 600; k++) { test.Step(); }
+
+      Assert.Less(math.length(test.CenterOfMass(ball) - spawn), 1e-3f);
+    }
+
+    [Test]
+    public void ARotationAtRestHoldsTheBodysAngle()
+    {
+      var ball = test.CreateBall(float2.zero, gravityScale: 0f, angle: 1.2f);
+      test.EntityManager.AddComponentData(ball, PdRotation2D.AtRest(new StablePdSettings(2f, 1f)));
+      test.Step();
+      Assert.AreEqual(1.2f, test.EntityManager.GetComponentData<PdRotation2D>(ball).TargetAngle, 1e-4f);
+
+      for (int k = 0; k < 120; k++) { test.Step(); }
+      Assert.AreEqual(1.2f, test.Angle(ball), 1e-3f);
+    }
+
+    [Test]
+    public void ClearingTheFlagReHoldsWhereverTheBodyIsThen()
+    {
+      // heading for x = 2; halfway there, give up and hold wherever it is
+      var ball = test.CreateBall(float2.zero, gravityScale: 0f);
+      AddPosition(ball, 2f, 1f, new float2(2f, 0f), compensateGravity: false);
+      for (int k = 0; k < 15; k++) { test.Step(); }
+
+      var controller = Position(ball);
+      controller.TargetInitialized = false;
+      test.EntityManager.SetComponentData(ball, controller);
+      float2 there = test.CenterOfMass(ball);
+      test.Step();
+
+      Assert.Less(math.length(Position(ball).TargetPosition - there), 1e-4f, "re-held where it was");
+      Assert.Greater(there.x, 0.2f);
+      Assert.Less(there.x, 1.8f);
+      for (int k = 0; k < 300; k++) { test.Step(); }
+      Assert.AreEqual(there.x, test.CenterOfMass(ball).x, 1e-3f);
     }
 
     // ******************************************************************
@@ -184,7 +237,7 @@ namespace Yohash.Propulsion.Entities.Tests.Physics2D
       var start = new float2(0f, 5f);
       var ball = test.CreateBall(start, gravityScale: 1f);
       AddPosition(ball, 2f, 1f, start, compensateGravity: true);
-      test.EntityManager.AddComponentData(ball, new PdRotation2D { Settings = new StablePdSettings(2f, 1f), TargetAngle = 0f });
+      test.EntityManager.AddComponentData(ball, PdRotation2D.AtRest(new StablePdSettings(2f, 1f)));
 
       int asleepAt = -1;
       for (int k = 0; k < 600 && asleepAt < 0; k++) {
@@ -311,7 +364,63 @@ namespace Yohash.Propulsion.Entities.Tests.Physics2D
 
       test.EntityManager.SetComponentEnabled<PdPositionHistory2D>(ball, true);
       test.Step();
-      Assert.AreEqual(float2.zero, Position(ball).TargetVelocity, "first enabled step derives zero");
+      Assert.AreEqual(new float2(0.5f, 0f), Position(ball).TargetVelocity, "first enabled step: nothing to derive from, so kept");
+      test.Step();
+      Assert.AreEqual(float2.zero, Position(ball).TargetVelocity, "then derived: the target isn't moving");
+    }
+
+    // ******************************************************************
+    //    STARTING IN MOTION
+    // ******************************************************************
+
+    private float SpeedAfterTheFirstStep(bool withTarget)
+    {
+      // launched at 5 m/s; a follower writes only the target position, moving at the same speed
+      var spawn = float2.zero;
+      var launch = new float2(5f, 0f);
+      var ball = test.CreateBall(spawn, gravityScale: 0f, velocity: launch);
+      var settings = new StablePdSettings(2f, 1f);
+      test.EntityManager.AddComponentData(ball, withTarget
+        ? PdPosition2D.WithTarget(settings, spawn, launch, compensateGravity: false)
+        : PdPosition2D.AtRest(settings, compensateGravity: false));
+      test.EntityManager.AddComponentData(ball, new PdPositionHistory2D());
+
+      test.Step();
+      return EcsPhysics2DState.LinearVelocity(test.Body(ball)).x;
+    }
+
+    [Test]
+    public void AFollowerLaunchedWithTargetKeepsItsSpeed()
+    {
+      Assert.AreEqual(5f, SpeedAfterTheFirstStep(withTarget: true), 1e-3f);
+    }
+
+    [Test]
+    public void AFollowerStartedAtRestIsBrakedToAHalt()
+    {
+      // at rest means hold where it spawned: the first step brakes the launch hard
+      Assert.Less(SpeedAfterTheFirstStep(withTarget: false), 4.5f);
+    }
+
+    [Test]
+    public void AFollowerLaunchedWithTargetTracksItsMovingTarget()
+    {
+      var launch = new float2(5f, 0f);
+      var ball = test.CreateBall(float2.zero, gravityScale: 0f, velocity: launch);
+      test.EntityManager.AddComponentData(ball, PdPosition2D.WithTarget(new StablePdSettings(2f, 1f), float2.zero, launch, compensateGravity: false));
+      test.EntityManager.AddComponentData(ball, new PdPositionHistory2D());
+
+      float time = 0f;
+      float worst = 0f;
+      for (int k = 0; k < 120; k++) {
+        var controller = Position(ball);
+        controller.TargetPosition = launch * time;
+        test.EntityManager.SetComponentData(ball, controller);
+        worst = math.max(worst, math.abs(test.CenterOfMass(ball).x - launch.x * time));
+        test.Step();
+        time += test.Dt;
+      }
+      Assert.Less(worst, 2e-3f, "on its target from launch, with no braking transient");
     }
   }
 }
