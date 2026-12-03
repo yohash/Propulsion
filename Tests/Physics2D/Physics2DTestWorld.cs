@@ -52,13 +52,27 @@ namespace Yohash.Propulsion.Entities.Tests.Physics2D
 
     /// <summary>
     /// A dynamic circle body. Its centre of mass is its position, unless the circle is offset
-    /// from the body's origin by <paramref name="shapeOffset"/>.
+    /// from the body's origin by <paramref name="shapeOffset"/>. It spawns at
+    /// <paramref name="angle"/> (radians), moving at <paramref name="velocity"/>.
     /// </summary>
-    public Entity CreateBall(float2 position, float gravityScale = 1f, float radius = 0.5f, float2 shapeOffset = default)
+    public Entity CreateBall(
+      float2 position,
+      float gravityScale = 1f,
+      float radius = 0.5f,
+      float2 shapeOffset = default,
+      float2 velocity = default,
+      float angle = 0f
+    )
     {
       var entity = EntityManager.CreateEntity();
-      EntityManager.AddComponentData(entity, LocalTransform.FromPosition(position.x, position.y, 0f));
-      EntityManager.AddComponentData(entity, new PhysicsBodyComponent { WorldIndex = 0, GravityScale = gravityScale });
+      var transform = LocalTransform.FromPosition(position.x, position.y, 0f);
+      transform.Rotation = quaternion.RotateZ(angle);
+      EntityManager.AddComponentData(entity, transform);
+      EntityManager.AddComponentData(entity, new PhysicsBodyComponent {
+        WorldIndex = 0,
+        GravityScale = gravityScale,
+        InitialLinearVelocity = velocity,
+      });
       EntityManager.AddComponent<PhysicsDynamicTag>(entity);
       EntityManager.AddComponentData(entity, new PhysicsMaterial { Friction = 0.4f, Bounciness = 0f, Density = 1f });
       EntityManager.AddComponentData(entity, CollisionFilter.Default);
