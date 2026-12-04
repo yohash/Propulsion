@@ -1,8 +1,8 @@
 {
   "name": "com.yohash.propulsion.entities",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "Propulsion Entities",
-  "description": "Stable PD control for Unity ECS physics bodies, built on Propulsion Core. Components drive a body's position and rotation towards targets with a physically parameterized response (frequency in Hz, damping ratio), applied as forces that combine with every other force in the scene. Backends compile only when their physics package is installed: ECSPhysics2D (com.ecsphysics2d.core) for 2D. Install com.yohash.propulsion.core first.",
+  "description": "Stable PD control for Unity ECS physics bodies, in 2D and 3D, built on Propulsion Core. Components drive a body's position and rotation towards targets with a physically parameterized response (frequency in Hz, damping ratio), applied as forces or impulses that combine with everything else acting on the body. Backends compile only when their physics package is installed: ECSPhysics2D (com.ecsphysics2d.core) for 2D, Unity Physics (com.unity.physics) for 3D. Install com.yohash.propulsion.core first.",
   "unity": "6000.3",
   "documentationUrl": "https://github.com/yohash/Propulsion/blob/main/Packages/com.yohash.propulsion.entities/README.md",
   "changelogUrl": "https://github.com/yohash/Propulsion/blob/main/Packages/com.yohash.propulsion.entities/CHANGELOG.md",
@@ -27,13 +27,20 @@
     "ecs",
     "dots",
     "entities",
-    "physics2d"
+    "physics2d",
+    "physics3d",
+    "unity-physics"
   ],
   "samples": [
     {
       "displayName": "PD bodies 2D (ECSPhysics2D)",
       "description": "Three ECSPhysics2D boxes under gravity driven by PD forces while other forces act on them: one holds its pose and recovers from periodic kicks, one follows a circling target with derived target velocities, and one holds against a constant wind while snapping its heading. Requires com.ecsphysics2d.core.",
       "path": "Samples~/PdBodies2D"
+    },
+    {
+      "displayName": "PD bodies 3D (Unity Physics)",
+      "description": "Four Unity Physics bodies under gravity driven by PD controllers while other pushes act on them: one holds its pose and recovers from periodic kicks, one is launched around a circle with its target, one holds against a steady wind while snapping its heading, and a missile launched in motion chases the circling box. Drawn with Unity Physics' debug display. Requires com.unity.physics.",
+      "path": "Samples~/PdBodies3D"
     }
   ],
   "author": {
