@@ -148,7 +148,7 @@ Only gravity is cancelled. Every other force still acts on the body, which is wh
 - a box starts `AtRest`, holds its pose and is kicked off-centre every 3 seconds;
 - a box is launched along a circle and starts `WithTarget` with the same motion, so it's on its target from the first frame, then follows it with derived target velocities;
 - a box starts `AtRest`, holds against a constant wind force and snaps its heading;
-- a missile is launched at 9.2 m/s and starts `WithTarget`, so its controller takes over from the launch without stopping it. Its soft gains let the launch carry it up in an arc (peaking around 12 m/s) before it hovers above the circling box.
+- a missile is launched at 9.2 m/s and starts `WithTarget`, so its controller takes over from the launch without stopping it. Its soft gains let the launch carry it up in an arc (peaking around 12 m/s) before it hovers 1.2 m above the circling box. That's close enough to clip the box on the way up and about once a lap after that; each hit knocks it spinning, and it has to fight its way back. A rotation controller keeps it facing the point it's chasing.
 
 Open `PdBodies2D.unity`, enable **ECS Physics 2D > Debug Draw Enabled**, and press Play.
 

@@ -25,10 +25,14 @@ namespace Yohash.Propulsion.Entities.Samples
   ///            force, so it settles a little downwind, and snaps its heading between 0 and 90
   ///            degrees every 2 seconds, resetting its rotation history on each snap.
   ///   Missile: a small ball launched up and to the right at 9.2 m/s. It starts WithTarget (the
-  ///            point 1.5 m above the middle box, and that point's velocity), so its controller
+  ///            point 1.2 m above the middle box, and that point's velocity), so its controller
   ///            takes over from the launch without stopping it first. Its gains are soft
   ///            (0.5 Hz), so the launch velocity carries it up in an arc before it settles and
-  ///            hovers above the box as it circles, trailing slightly on the turns.
+  ///            hovers above the box as it circles, trailing slightly on the turns. It flies
+  ///            close enough to clip the box on its way up and about once a lap after that;
+  ///            each hit knocks it aside and sets it spinning, and it has to wrestle its way
+  ///            back. A rotation controller keeps it facing the point it's chasing, so it also
+  ///            turns back from that spin and points where it's going.
   ///
   /// The bodies are created in code, like ECSPhysics2D's spawners, so the scene only needs a
   /// camera and this component. Turn on <b>ECS Physics 2D > Debug Draw Enabled</b> to see them.
@@ -76,10 +80,16 @@ namespace Yohash.Propulsion.Entities.Samples
 
       // missile: launched in motion, chasing the point above the middle box. Soft gains (0.5 Hz)
       // so its launch velocity visibly shapes the arc instead of being overpowered at once.
-      var hoverOffset = new float2(0f, 1.5f);
-      var missile = CreateBall(em, new float2(-2f, -2.5f), velocity: new float2(6f, 7f));
+      // It also faces the point it's chasing: SampleChaseSystem aims its target angle there every
+      // step, and it's launched already facing it.
+      var hoverOffset = new float2(0f, 1.2f);
+      var missileStart = new float2(-2f, -2.5f);
+      var toChasePoint = start + hoverOffset - missileStart;
+      float aim = math.atan2(toChasePoint.y, toChasePoint.x);
+      var missile = CreateBall(em, missileStart, velocity: new float2(6f, 7f), angle: aim);
       em.AddComponentData(missile, PdPosition2D.WithTarget(new StablePdSettings(0.5f, 0.7f), start + hoverOffset, startVelocity));
-      em.AddComponentData(missile, new PdPositionHistory2D());
+      em.AddComponentData(missile, PdRotation2D.WithTarget(new StablePdSettings(3f, 1f), aim));
+      AddHistories(em, missile);
       em.AddComponentData(missile, new SampleChase { Target = follower, Offset = hoverOffset });
     }
 
@@ -104,10 +114,12 @@ namespace Yohash.Propulsion.Entities.Samples
       return entity;
     }
 
-    private static Entity CreateBall(EntityManager em, float2 position, float2 velocity)
+    private static Entity CreateBall(EntityManager em, float2 position, float2 velocity, float angle = 0f)
     {
       var entity = em.CreateEntity();
-      em.AddComponentData(entity, LocalTransform.FromPosition(position.x, position.y, 0f));
+      var transform = LocalTransform.FromPosition(position.x, position.y, 0f);
+      transform.Rotation = quaternion.RotateZ(angle);
+      em.AddComponentData(entity, transform);
       em.AddComponentData(entity, new PhysicsBodyComponent { WorldIndex = 0, GravityScale = 1f, InitialLinearVelocity = velocity });
       em.AddComponent<PhysicsDynamicTag>(entity);
       em.AddComponentData(entity, new PhysicsMaterial { Friction = 0.4f, Bounciness = 0.2f, Density = 1f });
