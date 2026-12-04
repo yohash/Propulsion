@@ -483,9 +483,10 @@ namespace Yohash.Propulsion.Entities.Tests.Physics2D
         var controller = Position(ball);
         controller.TargetPosition = launch * time;
         test.EntityManager.SetComponentData(ball, controller);
-        worst = math.max(worst, math.abs(test.CenterOfMass(ball).x - launch.x * time));
         test.Step();
         time += test.Dt;
+        // read only after a step: before the first one, ECSPhysics2D hasn't created the body
+        worst = math.max(worst, math.abs(test.CenterOfMass(ball).x - launch.x * time));
       }
       Assert.Less(worst, 2e-3f, "on its target from launch, with no braking transient");
     }
