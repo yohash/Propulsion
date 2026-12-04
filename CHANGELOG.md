@@ -5,6 +5,28 @@ All notable changes to this package will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - Unreleased
+
+The Unity Physics (3D) backend, alongside ECSPhysics2D.
+
+### Added
+
+- `PdPosition3D` and `PdRotation3D`: drive a 3D body's centre of mass towards a target position, and its orientation towards a world-space quaternion target, the shortest way, with exactly the requested frequency and damping. The rotation's torque uses the body's own principal inertia and axes, so any shape works. Same fields, initial conditions and helpers as 2D: `TargetInitialized` (at rest by default), `AtRest(settings)` and `WithTarget(settings, target, targetVelocity)`, `Feedforward`, and `CompensateGravity` on the position controller.
+- `PdPositionHistory3D` and `PdRotationHistory3D` (opt-in, enableable): derived target velocities, the rotation's the shortest way, so a quaternion sign flip isn't a turn. They keep the current target velocity on their first step and after a reset.
+- `PdControl3D`, `PdTargetDerivation3D` and `PdTargetInitialization3D`: the engine-neutral functions. A default (all-zero) quaternion target is treated as identity rather than producing NaNs.
+- `PdBody3DAuthoring` and its baker: placed next to a standard `Rigidbody` and `Collider`, which Unity Physics bakes. Controllers are baked at rest.
+- **Unity Physics backend** (`yohash.propulsion.entities.unityphysics`), compiled only when `com.unity.physics` 1.4.6+ is installed:
+  - `Propulsion3DSystemGroup`, before `PhysicsSystemGroup`: derivation, then target initialisation, then `PdPosition3DSystem` and `PdRotation3DSystem`;
+  - outputs applied as linear and angular impulses, only ever added to `PhysicsVelocity`, so they combine with every other push;
+  - gains solved for the fixed-step `dt` and one sub-step, which stays exact whatever `PhysicsStep.SubstepCount` is;
+  - gravity from `PhysicsStep.Gravity` × `PhysicsGravityFactor`; world angular velocity converted from Unity Physics' inertia frame; mass and inertia scaled with the body; infinite-mass bodies and locked rotation axes left alone.
+- Sample: **PD bodies 3D (Unity Physics)**, drawn with Unity Physics' debug display.
+- Tests: the 3D controllers in EditMode, and engine tests that measure frequency and damping in Unity Physics, for position (including with 2 sub-steps) and rotation (unequal and tilted principal axes).
+
+### Documented
+
+- A body's own damping (`PhysicsDamping`, or ECSPhysics2D's `LinearDamping` / `AngularDamping`) belongs to the body, like friction, and acts on top of the controller's damping.
+
 ## [0.1.0] - 2026-12-05
 
 The first release: stable PD control for Unity ECS physics bodies, built on `com.yohash.propulsion.core` 0.1.0, with the ECSPhysics2D backend. (The Unity Physics backend follows in 0.2.0.)
