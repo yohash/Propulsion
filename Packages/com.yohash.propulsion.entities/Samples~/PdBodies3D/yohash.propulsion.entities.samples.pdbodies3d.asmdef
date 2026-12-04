@@ -1,0 +1,33 @@
+{
+    "name": "yohash.propulsion.entities.samples.pdbodies3d",
+    "rootNamespace": "Yohash.Propulsion.Entities.Samples.Bodies3D",
+    "references": [
+        "yohash.propulsion.core",
+        "yohash.propulsion.entities",
+        "yohash.propulsion.entities.unityphysics",
+        "Unity.Physics",
+        "Unity.Physics.Hybrid",
+        "Unity.Entities",
+        "Unity.Mathematics",
+        "Unity.Transforms",
+        "Unity.Burst",
+        "Unity.Collections"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "PROPULSION_UNITY_PHYSICS"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.physics",
+            "expression": "1.4.6",
+            "define": "PROPULSION_UNITY_PHYSICS"
+        }
+    ],
+    "noEngineReferences": false
+}
