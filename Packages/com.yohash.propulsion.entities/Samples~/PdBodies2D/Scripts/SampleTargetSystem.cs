@@ -53,7 +53,8 @@ namespace Yohash.Propulsion.Entities.Samples
           int previousPhase = (int)math.floor((p.Time - dt) / half) & 1;
           if (phase != previousPhase) {
             controller.ValueRW.TargetAngle = phase == 0 ? 0f : 0.5f * math.PI;
-            // a snap is a jump, not a turn: reset the history so it derives zero, not a kick
+            // a snap is a jump, not a turn: reset the history so it isn't read as a huge angular
+            // velocity for one step (a kick); it keeps the current one instead
             if (SystemAPI.HasComponent<PdRotationHistory2D>(entity)) {
               SystemAPI.GetComponentRW<PdRotationHistory2D>(entity).ValueRW.Initialized = false;
             }

@@ -10,14 +10,14 @@ namespace Yohash.Propulsion.Entities.Tests
     private const int SubSteps = 4;
 
     [Test]
-    public void FirstStepDerivesZeroAndRecordsTheTarget()
+    public void FirstStepKeepsTheTargetVelocityAndRecordsTheTarget()
     {
       var pd = new PdPosition2D { TargetPosition = new float2(4f, 5f), TargetVelocity = new float2(9f, 9f) };
       var history = new PdPositionHistory2D();
 
       PdTargetDerivation2D.DeriveVelocity(ref pd, ref history, Dt);
 
-      Assert.AreEqual(float2.zero, pd.TargetVelocity);
+      Assert.AreEqual(new float2(9f, 9f), pd.TargetVelocity, "nothing to measure from yet");
       Assert.AreEqual(new float2(4f, 5f), history.PreviousTarget);
       Assert.IsTrue(history.Initialized);
     }
@@ -36,7 +36,7 @@ namespace Yohash.Propulsion.Entities.Tests
     }
 
     [Test]
-    public void ResettingAfterATeleportDerivesZeroInsteadOfAKick()
+    public void ResettingAfterATeleportKeepsTheVelocityInsteadOfAKick()
     {
       var pd = new PdPosition2D();
       var history = new PdPositionHistory2D();
@@ -51,12 +51,34 @@ namespace Yohash.Propulsion.Entities.Tests
 
       history.Initialized = false;
       PdTargetDerivation2D.DeriveVelocity(ref pd, ref history, Dt);
-      Assert.AreEqual(float2.zero, pd.TargetVelocity);
+      Assert.AreEqual(float2.zero, pd.TargetVelocity, "the stationary target's velocity carries over");
 
       // and derivation resumes normally from the new position
       pd.TargetPosition = new float2(100f + Dt, 0f);
       PdTargetDerivation2D.DeriveVelocity(ref pd, ref history, Dt);
       Assert.AreEqual(1f, pd.TargetVelocity.x, 1e-3f);
+    }
+
+    [Test]
+    public void ResettingAMovingTargetKeepsItsOldVelocityForOneStep()
+    {
+      // the trade-off of keeping the velocity on a reset: a moving target snapped to a
+      // stationary point keeps its old velocity for one more step, then derives zero
+      var pd = new PdPosition2D();
+      var history = new PdPositionHistory2D();
+      for (int k = 0; k < 3; k++) {
+        pd.TargetPosition = new float2(2f * k * Dt, 0f);
+        PdTargetDerivation2D.DeriveVelocity(ref pd, ref history, Dt);
+      }
+      Assert.AreEqual(2f, pd.TargetVelocity.x, 1e-3f);
+
+      pd.TargetPosition = new float2(-5f, 0f);
+      history.Initialized = false;
+      PdTargetDerivation2D.DeriveVelocity(ref pd, ref history, Dt);
+      Assert.AreEqual(2f, pd.TargetVelocity.x, 1e-3f, "kept for the reset step");
+
+      PdTargetDerivation2D.DeriveVelocity(ref pd, ref history, Dt);
+      Assert.AreEqual(0f, pd.TargetVelocity.x, 1e-6f, "then derived: the point is stationary");
     }
 
     [Test]
@@ -93,17 +115,33 @@ namespace Yohash.Propulsion.Entities.Tests
     }
 
     [Test]
-    public void ResettingTheRotationHistoryDerivesZero()
+    public void ResettingTheRotationHistoryKeepsTheAngularVelocity()
     {
-      var pd = new PdRotation2D { TargetAngle = 0f };
+      var pd = new PdRotation2D { TargetAngle = 0f, TargetAngularVelocity = 0.25f };
       var history = new PdRotationHistory2D();
       PdTargetDerivation2D.DeriveAngularVelocity(ref pd, ref history, Dt);
+      Assert.AreEqual(0.25f, pd.TargetAngularVelocity, "first step: kept");
 
-      pd.TargetAngle = 2f;
+      pd.TargetAngle = 2f;   // a snap
       history.Initialized = false;
       PdTargetDerivation2D.DeriveAngularVelocity(ref pd, ref history, Dt);
-      Assert.AreEqual(0f, pd.TargetAngularVelocity);
+      Assert.AreEqual(0.25f, pd.TargetAngularVelocity, "after a reset: kept, not a 120 rad/s jump");
       Assert.AreEqual(2f, history.PreviousTarget);
+    }
+
+    [Test]
+    public void AFollowerStartedInMotionKeepsItsVelocityUntilItCanDerive()
+    {
+      float2 velocity = new float2(5f, 0f);
+      var pd = PdPosition2D.WithTarget(new StablePdSettings(2f, 1f), float2.zero, velocity);
+      var history = new PdPositionHistory2D();
+
+      PdTargetDerivation2D.DeriveVelocity(ref pd, ref history, Dt);
+      Assert.AreEqual(velocity, pd.TargetVelocity, "step 1: the given velocity, not zero");
+
+      pd.TargetPosition += velocity * Dt;
+      PdTargetDerivation2D.DeriveVelocity(ref pd, ref history, Dt);
+      Assert.Less(math.length(pd.TargetVelocity - velocity), 1e-3f, "step 2: derived, and the same");
     }
 
     // ******************************************************************

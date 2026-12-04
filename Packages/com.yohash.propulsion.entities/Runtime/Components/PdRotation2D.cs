@@ -14,6 +14,10 @@ namespace Yohash.Propulsion.Entities
   ///
   /// The body always turns the short way round: an error of 350 degrees is a turn of -10.
   ///
+  /// <b>Create it with <see cref="AtRest"/> or <see cref="WithTarget"/>.</b> By default
+  /// (<see cref="TargetInitialized"/> false) the controller starts with the body at rest: on its
+  /// first step it takes its target angle from the body.
+  ///
   /// Angles are in <b>radians</b> (counter-clockwise), angular velocities in <b>radians per
   /// second</b>. (Unity's 2D physics reports angular velocity in degrees per second; the
   /// backend converts it, so everything on this component is radians.)
@@ -23,7 +27,10 @@ namespace Yohash.Propulsion.Entities
     /// <summary>Frequency (Hz) and damping ratio of the response.</summary>
     public StablePdSettings Settings;
 
-    /// <summary>The angle the body should face, in radians. Any value; it is wrapped.</summary>
+    /// <summary>
+    /// The angle the body should face, in radians. Any value; it is wrapped. Overwritten on the
+    /// first step unless <see cref="TargetInitialized"/> is set, as <see cref="WithTarget"/> does.
+    /// </summary>
     public float TargetAngle;
 
     /// <summary>
@@ -40,7 +47,42 @@ namespace Yohash.Propulsion.Entities
     /// </summary>
     public float Feedforward;
 
+    /// <summary>
+    /// False (the default): on the controller's next step, the backend sets the target from the
+    /// body itself (TargetAngle = its angle, TargetAngularVelocity = 0), resets any
+    /// <see cref="PdRotationHistory2D"/>, and sets this to true. The body starts at rest.
+    ///
+    /// True: the targets are used exactly as written. <see cref="WithTarget"/> sets it.
+    ///
+    /// <b>A target written without setting this is replaced on the first step.</b> Set it back
+    /// to false at runtime to hold the body's current heading, e.g. after a teleport.
+    /// </summary>
+    public bool TargetInitialized;
+
     /// <summary>Internal: the gains solved for the current settings and timestep.</summary>
     public PdGainsCache Cache;
+
+    /// <summary>
+    /// A controller that starts with the body <b>at rest</b>: on its first step it holds the
+    /// body's current heading.
+    /// </summary>
+    public static PdRotation2D AtRest(in StablePdSettings settings)
+    {
+      return new PdRotation2D { Settings = settings };
+    }
+
+    /// <summary>
+    /// A controller that starts with the target angle (radians) and angular velocity (rad/s)
+    /// given, used exactly as written, e.g. for a body launched spinning.
+    /// </summary>
+    public static PdRotation2D WithTarget(in StablePdSettings settings, float targetAngle, float targetAngularVelocity = 0f)
+    {
+      return new PdRotation2D {
+        Settings = settings,
+        TargetAngle = targetAngle,
+        TargetAngularVelocity = targetAngularVelocity,
+        TargetInitialized = true,
+      };
+    }
   }
 }
