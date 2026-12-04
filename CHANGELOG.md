@@ -5,7 +5,7 @@ All notable changes to this package will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-05
 
 The first release: stable PD control for Unity ECS physics bodies, built on `com.yohash.propulsion.core` 0.1.0, with the ECSPhysics2D backend. (The Unity Physics backend follows in 0.2.0.)
 
@@ -29,5 +29,5 @@ The first release: stable PD control for Unity ECS physics bodies, built on `com
   - `PdTargetInitialization2DSystem`, `PdTargetVelocity2DSystem`, `PdPosition2DSystem` and `PdRotation2DSystem`;
   - gains solved for ECSPhysics2D's `FixedDeltaTime` and each world's sub-step count;
   - angular velocity converted from Unity's degrees per second.
-- Sample: **PD bodies 2D (ECSPhysics2D)**: bodies started at rest and in motion, including a missile launched and guided to a moving target.
+- Sample: **PD bodies 2D (ECSPhysics2D)**: bodies started at rest and in motion, including a missile launched and guided to a moving target, turning to face it and knocked about by the box it chases.
 - EditMode tests, plus engine tests that measure frequency and damping in Box2D v3.
