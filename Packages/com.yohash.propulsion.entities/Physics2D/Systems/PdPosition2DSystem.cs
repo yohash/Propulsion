@@ -30,7 +30,7 @@ namespace Yohash.Propulsion.Entities.Physics2D
   /// Moving its target makes both non-zero, and <c>ApplyForceToCenter</c> wakes the body.
   /// </summary>
   [UpdateInGroup(typeof(Propulsion2DSystemGroup))]
-  [UpdateAfter(typeof(PdTargetVelocity2DSystem))]
+  [UpdateAfter(typeof(PdTargetInitialization2DSystem))]
   [BurstCompile]
   public partial struct PdPosition2DSystem : ISystem
   {

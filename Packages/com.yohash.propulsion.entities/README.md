@@ -36,15 +36,15 @@ using Yohash.Propulsion.Entities;
 
 var settings = new StablePdSettings(frequency: 2f, damping: 1f);
 
-// hold wherever the body is
-entityManager.AddComponentData(entity, PdPosition2D.AtRest(settings));
-entityManager.AddComponentData(entity, PdRotation2D.AtRest(settings));
+// this body holds wherever it is
+entityManager.AddComponentData(holder, PdPosition2D.AtRest(settings));
+entityManager.AddComponentData(holder, PdRotation2D.AtRest(settings));
 
-// or: go to this target (a stationary one here)
-entityManager.AddComponentData(entity, PdPosition2D.WithTarget(settings, new float2(0f, 3f)));
-entityManager.AddComponentData(entity, PdRotation2D.WithTarget(settings, math.radians(90f)));
+// this one goes to a target (a stationary one here)
+entityManager.AddComponentData(mover, PdPosition2D.WithTarget(settings, new float2(0f, 3f)));
+entityManager.AddComponentData(mover, PdRotation2D.WithTarget(settings, math.radians(90f)));
 
-entityManager.AddComponentData(entity, new PdPositionHistory2D());   // optional: derive TargetVelocity
+entityManager.AddComponentData(mover, new PdPositionHistory2D());   // optional: derive TargetVelocity
 ```
 
 **Then move the targets** from your own system, ordered before the backend's group:
@@ -75,7 +75,7 @@ A controller has to start somewhere. Create it with one of two helpers, for a bo
 How it works: each controller has a `TargetInitialized` flag. **At rest is the default** (`false`): on the controller's first step, the backend sets its target from the body, resets its history component, and sets the flag. `WithTarget` sets the flag, so the targets are left alone.
 
 - **Re-holding:** set `TargetInitialized = false` at any time to hold the body wherever it is then, e.g. after teleporting it.
-- **Limitation: a target written without the flag is replaced.** `new PdPosition2D { TargetPosition = b }`, or any controller left at the default, is treated as at rest, so `b` is replaced by the body's pose on the first step. A system that writes the target every step loses only that first step. A target written once at spawn is lost, so use `WithTarget` for those.
+- **Limitation: a target written without the flag is replaced.** `new PdPosition2D { TargetPosition = b }`, or any controller left at the default, is treated as at rest, so `b` is replaced by the body's pose on the first step. A system that writes the target every step loses only that first step, with no velocity kick even when a history component is present: initialisation runs after derivation, so the jump to the written target is recorded, not read as a velocity. A target written once at spawn is lost, so use `WithTarget` for those.
 - **Starting in motion with a history component:** on its first step a history component has nothing to measure from, so it keeps the `TargetVelocity` it was given. A follower created with `WithTarget(settings, target, targetVelocity)` therefore starts moving at that velocity, with no braking kick, and derives from the second step on.
 
 ## Components
@@ -137,7 +137,7 @@ Only gravity is cancelled. Every other force still acts on the body, which is wh
 
 - **Timestep:** `PhysicsWorldSingleton.FixedDeltaTime`, the `dt` ECSPhysics2D simulates its worlds with. It can differ from the fixed-step group's `Time.DeltaTime`.
 - **Sub-steps:** read per body from the live physics world it belongs to, so several worlds with different sub-step counts are handled.
-- **Schedule:** `Propulsion2DSystemGroup` is in `FixedStepSimulationSystemGroup`, after `BuildPhysicsWorldSystem`, `ShapeCreationSystem` and `CompoundShapeBuilderSystem`, and before `PhysicsSimulationSystem`. It runs `PdTargetInitialization2DSystem` (controllers starting at rest take their targets from the body), then `PdTargetVelocity2DSystem`, then `PdPosition2DSystem` and `PdRotation2DSystem`.
+- **Schedule:** `Propulsion2DSystemGroup` is in `FixedStepSimulationSystemGroup`, after `BuildPhysicsWorldSystem`, `ShapeCreationSystem` and `CompoundShapeBuilderSystem`, and before `PhysicsSimulationSystem`. It runs `PdTargetVelocity2DSystem`, then `PdTargetInitialization2DSystem` (controllers starting at rest take their targets from the body), then `PdPosition2DSystem` and `PdRotation2DSystem`. Initialisation comes after derivation so that, with a system writing the target every step, the jump from the body's pose to the written target is never read as a velocity.
 - **Sleeping bodies** stay asleep while either the controller's feedback (its response to position and velocity error) or the net acceleration they'd feel (its output plus gravity) is negligible. So a body at rest on its target stays asleep whether it's hovering with gravity compensated, resting on the ground without it, or hanging at its sag. Moving its target wakes it.
 - The systems run on the main thread, as ECSPhysics2D's own force systems do.
 

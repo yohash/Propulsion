@@ -7,7 +7,8 @@ namespace Yohash.Propulsion.Entities
   /// The maths behind <see cref="PdPosition2D.TargetInitialized"/> and
   /// <see cref="PdRotation2D.TargetInitialized"/>: a controller that hasn't been initialised
   /// takes its target from the body, so the body starts at rest, holding exactly where it is.
-  /// The backend systems call these first each step, before derivation and control.
+  /// The backend systems call these each step after derivation and before control, so a target
+  /// written every step is never read as a velocity jump.
   ///
   /// Burst-compatible, no exceptions. Each returns true if it initialised the controller, and
   /// does nothing to a controller that is already initialised.

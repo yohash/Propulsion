@@ -68,6 +68,44 @@ namespace Yohash.Propulsion.Entities.Tests
       Assert.IsFalse(history.Initialized);
     }
 
+    // the backend's order each step: a writer sets the target, then derivation, then
+    // initialisation, then control
+    [Test]
+    public void InitialisingAfterDerivationNeverReadsAPerStepWritersTargetAsAJump()
+    {
+      const float dt = 1f / 60f;
+      var pd = PdPosition2D.AtRest(Settings);
+      var history = new PdPositionHistory2D();
+      var written = new float2(0.5f, 0f);
+      var centerOfMass = float2.zero;
+
+      for (int step = 1; step <= 4; step++) {
+        pd.TargetPosition = written;
+        PdTargetDerivation2D.DeriveVelocity(ref pd, ref history, dt);
+        PdTargetInitialization2D.Initialize(ref pd, ref history, centerOfMass);
+
+        Assert.AreEqual(float2.zero, pd.TargetVelocity, $"step {step}: no 30 m/s jump");
+        Assert.AreEqual(step == 1 ? centerOfMass : written, pd.TargetPosition, $"step {step}: held on step 1, then the writer's target");
+      }
+    }
+
+    [Test]
+    public void InitialisingBeforeDerivationWouldKickAPerStepWriter()
+    {
+      // the order this backend avoids, kept as a test so the reason for the order stays visible
+      const float dt = 1f / 60f;
+      var pd = PdPosition2D.AtRest(Settings);
+      var history = new PdPositionHistory2D();
+      var written = new float2(0.5f, 0f);
+
+      for (int step = 1; step <= 2; step++) {
+        pd.TargetPosition = written;
+        PdTargetInitialization2D.Initialize(ref pd, ref history, float2.zero);
+        PdTargetDerivation2D.DeriveVelocity(ref pd, ref history, dt);
+      }
+      Assert.AreEqual(0.5f / dt, pd.TargetVelocity.x, 1e-2f);
+    }
+
     [Test]
     public void ClearingTheFlagReHoldsWhereverTheBodyIsNow()
     {

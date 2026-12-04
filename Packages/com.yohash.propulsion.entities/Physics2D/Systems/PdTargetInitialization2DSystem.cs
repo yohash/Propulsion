@@ -10,11 +10,17 @@ namespace Yohash.Propulsion.Entities.Physics2D
   /// live body (its centre of mass and angle, with zero target velocity) and resets its history
   /// component, if it has one. Controllers created with <c>WithTarget</c> are left alone.
   ///
-  /// Runs first in <see cref="Propulsion2DSystemGroup"/>, after ECSPhysics2D has created this
-  /// step's bodies and shapes, the earliest point a new body's centre of mass is known. A body
-  /// that isn't valid yet is initialised on the first step it is.
+  /// Runs in <see cref="Propulsion2DSystemGroup"/>, which comes after ECSPhysics2D has created
+  /// this step's bodies and shapes, the earliest point a new body's centre of mass is known. A
+  /// body that isn't valid yet is initialised on the first step it is.
+  ///
+  /// Inside the group it runs <b>after derivation</b> and before control. Initialising after
+  /// derivation matters when a system writes the target every step: derivation has already
+  /// recorded this step's written target, so the history reset here makes the next step record
+  /// it again instead of reading the jump from the body's pose to that target as a velocity.
   /// </summary>
-  [UpdateInGroup(typeof(Propulsion2DSystemGroup), OrderFirst = true)]
+  [UpdateInGroup(typeof(Propulsion2DSystemGroup))]
+  [UpdateAfter(typeof(PdTargetVelocity2DSystem))]
   [BurstCompile]
   public partial struct PdTargetInitialization2DSystem : ISystem
   {

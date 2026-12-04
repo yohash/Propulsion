@@ -60,6 +60,28 @@ namespace Yohash.Propulsion.Entities.Tests
     }
 
     [Test]
+    public void ResettingAMovingTargetKeepsItsOldVelocityForOneStep()
+    {
+      // the trade-off of keeping the velocity on a reset: a moving target snapped to a
+      // stationary point keeps its old velocity for one more step, then derives zero
+      var pd = new PdPosition2D();
+      var history = new PdPositionHistory2D();
+      for (int k = 0; k < 3; k++) {
+        pd.TargetPosition = new float2(2f * k * Dt, 0f);
+        PdTargetDerivation2D.DeriveVelocity(ref pd, ref history, Dt);
+      }
+      Assert.AreEqual(2f, pd.TargetVelocity.x, 1e-3f);
+
+      pd.TargetPosition = new float2(-5f, 0f);
+      history.Initialized = false;
+      PdTargetDerivation2D.DeriveVelocity(ref pd, ref history, Dt);
+      Assert.AreEqual(2f, pd.TargetVelocity.x, 1e-3f, "kept for the reset step");
+
+      PdTargetDerivation2D.DeriveVelocity(ref pd, ref history, Dt);
+      Assert.AreEqual(0f, pd.TargetVelocity.x, 1e-6f, "then derived: the point is stationary");
+    }
+
+    [Test]
     public void InvalidTimestepChangesNothing()
     {
       var pd = new PdPosition2D { TargetPosition = new float2(1f, 1f), TargetVelocity = new float2(7f, 7f) };
