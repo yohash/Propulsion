@@ -59,8 +59,8 @@ namespace Yohash.Propulsion.Entities
   ///
   /// Move the target in a system that runs before the backend's system group (for ECSPhysics2D:
   /// <c>[UpdateBefore(typeof(Propulsion2DSystemGroup))]</c>, inside
-  /// FixedStepSimulationSystemGroup). Inside that group, target initialisation runs first,
-  /// then derivation, then control.
+  /// FixedStepSimulationSystemGroup). Inside that group, derivation runs first, then target
+  /// initialisation, then control.
   ///
   /// This is an enableable component: disabling it (<c>SetComponentEnabled</c>) pauses
   /// derivation and leaves TargetVelocity alone, without a structural change. Re-enabling it

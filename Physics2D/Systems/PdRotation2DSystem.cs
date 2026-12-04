@@ -19,7 +19,7 @@ namespace Yohash.Propulsion.Entities.Physics2D
   /// on the body. A sleeping body is left asleep while its torque would be negligible.
   /// </summary>
   [UpdateInGroup(typeof(Propulsion2DSystemGroup))]
-  [UpdateAfter(typeof(PdTargetVelocity2DSystem))]
+  [UpdateAfter(typeof(PdTargetInitialization2DSystem))]
   [BurstCompile]
   public partial struct PdRotation2DSystem : ISystem
   {

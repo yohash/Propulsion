@@ -38,7 +38,7 @@ namespace Yohash.Propulsion.Entities.Tests.Physics2D
     }
 
     [Test]
-    public void InitialisationRunsFirstInTheGroupThenDerivationThenControl()
+    public void DerivationRunsFirstInTheGroupThenInitialisationThenControl()
     {
       var group = test.World.GetExistingSystemManaged<Propulsion2DSystemGroup>();
 
@@ -47,10 +47,12 @@ namespace Yohash.Propulsion.Entities.Tests.Physics2D
       int position = IndexIn(group, Unmanaged<PdPosition2DSystem>());
       int rotation = IndexIn(group, Unmanaged<PdRotation2DSystem>());
 
-      Assert.AreEqual(0, initialisation, "initialisation is the group's first system");
-      Assert.Less(initialisation, derivation, "initialisation before derivation");
-      Assert.Less(derivation, position, "derivation before position control");
-      Assert.Less(derivation, rotation, "derivation before rotation control");
+      // initialisation after derivation: its history reset then covers the target a writer set
+      // this step, so a per-step writer's first target is never read as a velocity jump
+      Assert.AreEqual(0, derivation, "derivation is the group's first system");
+      Assert.Less(derivation, initialisation, "derivation before initialisation");
+      Assert.Less(initialisation, position, "initialisation before position control");
+      Assert.Less(initialisation, rotation, "initialisation before rotation control");
     }
 
     [Test]

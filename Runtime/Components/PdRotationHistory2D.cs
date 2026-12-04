@@ -51,8 +51,8 @@ namespace Yohash.Propulsion.Entities
   ///
   /// Set the target angle in a system that runs before the backend's system group (for
   /// ECSPhysics2D: <c>[UpdateBefore(typeof(Propulsion2DSystemGroup))]</c>, inside
-  /// FixedStepSimulationSystemGroup). Inside that group, target initialisation runs first,
-  /// then derivation, then control.
+  /// FixedStepSimulationSystemGroup). Inside that group, derivation runs first, then target
+  /// initialisation, then control.
   ///
   /// This is an enableable component: disabling it pauses derivation and leaves
   /// TargetAngularVelocity alone. Re-enabling it resumes from <see cref="PreviousTarget"/>, so

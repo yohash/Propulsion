@@ -206,6 +206,73 @@ namespace Yohash.Propulsion.Entities.Tests.Physics2D
       Assert.AreEqual(1.2f, test.Angle(ball), 1e-3f);
     }
 
+    // a body at rest with a history component and a system writing its target every step
+    // (the authoring workflow): the target velocity on each of the first steps
+    private float[] TargetSpeedsWithAPerStepWriter(float2 writtenTarget, int steps)
+    {
+      var ball = test.CreateBall(float2.zero, gravityScale: 0f);
+      test.EntityManager.AddComponentData(ball, PdPosition2D.AtRest(new StablePdSettings(2f, 1f), compensateGravity: false));
+      test.EntityManager.AddComponentData(ball, new PdPositionHistory2D());
+
+      var speeds = new float[steps];
+      for (int k = 0; k < steps; k++) {
+        var controller = Position(ball);
+        controller.TargetPosition = writtenTarget;
+        test.EntityManager.SetComponentData(ball, controller);
+        test.Step();
+        speeds[k] = math.length(Position(ball).TargetVelocity);
+      }
+      return speeds;
+    }
+
+    [Test]
+    public void AnAtRestBodyWithAPerStepWriterIsNotKickedWhenTheWriterTakesOver()
+    {
+      // the writer holds the target 0.5 m from where the body was placed. Read as a velocity,
+      // that jump would be 0.5 / dt = 30 m/s for one step.
+      var speeds = TargetSpeedsWithAPerStepWriter(new float2(0.5f, 0f), 5);
+      for (int k = 0; k < speeds.Length; k++) {
+        Assert.Less(speeds[k], 1e-3f, $"step {k + 1}: the target velocity stays zero");
+      }
+    }
+
+    [Test]
+    public void AnAtRestBodyWithAPerStepWriterGoesToTheWrittenTarget()
+    {
+      var ball = test.CreateBall(float2.zero, gravityScale: 0f);
+      test.EntityManager.AddComponentData(ball, PdPosition2D.AtRest(new StablePdSettings(2f, 1f), compensateGravity: false));
+      test.EntityManager.AddComponentData(ball, new PdPositionHistory2D());
+
+      for (int k = 0; k < 300; k++) {
+        var controller = Position(ball);
+        controller.TargetPosition = new float2(0.5f, 0f);
+        test.EntityManager.SetComponentData(ball, controller);
+        test.Step();
+      }
+      Assert.AreEqual(0.5f, test.CenterOfMass(ball).x, 1e-3f, "the writer's target wins from step 2");
+    }
+
+    [Test]
+    public void ReHoldingWhileAWriterIsActiveDoesNotKick()
+    {
+      var ball = test.CreateBall(float2.zero, gravityScale: 0f);
+      test.EntityManager.AddComponentData(ball, PdPosition2D.WithTarget(new StablePdSettings(2f, 1f), float2.zero, float2.zero, compensateGravity: false));
+      test.EntityManager.AddComponentData(ball, new PdPositionHistory2D());
+
+      var written = new float2(2f, 0f);
+      for (int k = 0; k < 40; k++) {
+        var controller = Position(ball);
+        controller.TargetPosition = written;
+        // re-hold halfway: one step held where the body is, then the writer's target returns
+        if (k == 15) { controller.TargetInitialized = false; }
+        test.EntityManager.SetComponentData(ball, controller);
+        test.Step();
+        if (k >= 15) {
+          Assert.Less(math.length(Position(ball).TargetVelocity), 1e-3f, $"step {k + 1}: no velocity kick");
+        }
+      }
+    }
+
     [Test]
     public void ClearingTheFlagReHoldsWhereverTheBodyIsThen()
     {
