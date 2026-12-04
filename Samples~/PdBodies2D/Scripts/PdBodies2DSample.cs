@@ -17,17 +17,18 @@ namespace Yohash.Propulsion.Entities.Samples
   ///   Left:    starts AtRest, holding its position and heading, and is kicked off-centre every
   ///            3 seconds by an ECSPhysics2D impulse. It recovers at its tuned frequency and
   ///            damping.
-  ///   Middle:  starts WithTarget, already moving with the target circling at 2 m radius, and
-  ///            faces its direction of travel. Only the target position and angle are written
-  ///            after that; the history components derive the target velocities, so it tracks
-  ///            with no lag.
+  ///   Middle:  launched along the circle at the target's speed, heading and turning rate, and
+  ///            started WithTarget with that same motion, so it is on its target from the first
+  ///            frame. Only the target position and angle are written after that; the history
+  ///            components derive the target velocities, so it tracks with no lag.
   ///   Right:   starts AtRest, holds its position against a constant ECSPhysics2D "wind"
   ///            force, so it settles a little downwind, and snaps its heading between 0 and 90
   ///            degrees every 2 seconds, resetting its rotation history on each snap.
-  ///   Missile: a small ball launched from the bottom left at 8.6 m/s, in motion from its first
-  ///            step. It starts WithTarget (the point 1.5 m above the middle box, moving with
-  ///            it) and chases that point, arcing in under gravity compensation, then hovers
-  ///            above the box as it circles.
+  ///   Missile: a small ball launched up and to the right at 9.2 m/s. It starts WithTarget (the
+  ///            point 1.5 m above the middle box, and that point's velocity), so its controller
+  ///            takes over from the launch without stopping it first. Its gains are soft
+  ///            (0.5 Hz), so the launch velocity carries it up in an arc before it settles and
+  ///            hovers above the box as it circles, trailing slightly on the turns.
   ///
   /// The bodies are created in code, like ECSPhysics2D's spawners, so the scene only needs a
   /// camera and this component. Turn on <b>ECS Physics 2D > Debug Draw Enabled</b> to see them.
@@ -57,7 +58,9 @@ namespace Yohash.Propulsion.Entities.Samples
       var center = new float2(0f, 1f);
       var start = center + new float2(radius, 0f);
       var startVelocity = new float2(0f, radius * omega);
-      var follower = CreateBox(em, start);
+      // the body itself is launched along the circle, facing and turning with its target, so it
+      // really starts in motion rather than catching up from rest
+      var follower = CreateBox(em, start, startVelocity, 0.5f * math.PI, omega);
       em.AddComponentData(follower, PdPosition2D.WithTarget(new StablePdSettings(2f, 1f), start, startVelocity));
       em.AddComponentData(follower, PdRotation2D.WithTarget(new StablePdSettings(3f, 1f), 0.5f * math.PI, omega));
       AddHistories(em, follower);
@@ -71,19 +74,29 @@ namespace Yohash.Propulsion.Entities.Samples
       em.AddComponentData(vane, PhysicsForce.CreateCentralForce(new float2(4f, 0f)));
       em.AddComponentData(vane, new SampleTarget { Mode = SampleTargetMode.SnapHeading, Period = 4f });
 
-      // missile: launched in motion, chasing the point above the middle box
+      // missile: launched in motion, chasing the point above the middle box. Soft gains (0.5 Hz)
+      // so its launch velocity visibly shapes the arc instead of being overpowered at once.
       var hoverOffset = new float2(0f, 1.5f);
-      var missile = CreateBall(em, new float2(-6f, -3f), velocity: new float2(5f, 7f));
-      em.AddComponentData(missile, PdPosition2D.WithTarget(new StablePdSettings(1.2f, 0.6f), start + hoverOffset, startVelocity));
+      var missile = CreateBall(em, new float2(-2f, -2.5f), velocity: new float2(6f, 7f));
+      em.AddComponentData(missile, PdPosition2D.WithTarget(new StablePdSettings(0.5f, 0.7f), start + hoverOffset, startVelocity));
       em.AddComponentData(missile, new PdPositionHistory2D());
       em.AddComponentData(missile, new SampleChase { Target = follower, Offset = hoverOffset });
     }
 
-    private static Entity CreateBox(EntityManager em, float2 position)
+    // angularVelocity is in rad/s; ECSPhysics2D hands InitialAngularVelocity to Unity's 2D physics,
+    // which works in degrees per second, so it's converted here
+    private static Entity CreateBox(EntityManager em, float2 position, float2 velocity = default, float angle = 0f, float angularVelocity = 0f)
     {
       var entity = em.CreateEntity();
-      em.AddComponentData(entity, LocalTransform.FromPosition(position.x, position.y, 0f));
-      em.AddComponentData(entity, new PhysicsBodyComponent { WorldIndex = 0, GravityScale = 1f });
+      var transform = LocalTransform.FromPosition(position.x, position.y, 0f);
+      transform.Rotation = quaternion.RotateZ(angle);
+      em.AddComponentData(entity, transform);
+      em.AddComponentData(entity, new PhysicsBodyComponent {
+        WorldIndex = 0,
+        GravityScale = 1f,
+        InitialLinearVelocity = velocity,
+        InitialAngularVelocity = math.degrees(angularVelocity),
+      });
       em.AddComponent<PhysicsDynamicTag>(entity);
       em.AddComponentData(entity, new PhysicsMaterial { Friction = 0.4f, Bounciness = 0.2f, Density = 1f });
       em.AddComponentData(entity, CollisionFilter.Default);

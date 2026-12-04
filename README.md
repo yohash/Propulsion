@@ -146,9 +146,9 @@ Only gravity is cancelled. Every other force still acts on the body, which is wh
 **PD bodies 2D (ECSPhysics2D):** import it from the package's **Samples** tab. Four bodies under gravity, started both ways:
 
 - a box starts `AtRest`, holds its pose and is kicked off-centre every 3 seconds;
-- a box starts `WithTarget`, already moving with a circling target, and follows it with derived target velocities;
+- a box is launched along a circle and starts `WithTarget` with the same motion, so it's on its target from the first frame, then follows it with derived target velocities;
 - a box starts `AtRest`, holds against a constant wind force and snaps its heading;
-- a missile is launched at 8.6 m/s, starts `WithTarget` in motion, and chases the point above the circling box.
+- a missile is launched at 9.2 m/s and starts `WithTarget`, so its controller takes over from the launch without stopping it. Its soft gains let the launch carry it up in an arc (peaking around 12 m/s) before it hovers above the circling box.
 
 Open `PdBodies2D.unity`, enable **ECS Physics 2D > Debug Draw Enabled**, and press Play.
 
