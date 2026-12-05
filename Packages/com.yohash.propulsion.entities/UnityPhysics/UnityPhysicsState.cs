@@ -40,7 +40,8 @@ namespace Yohash.Propulsion.Entities.UnityPhysics
     public static float3 ControlVelocity(in PhysicsVelocity velocity, float3 gravity, float dt, int subSteps)
     {
       int n = math.max(1, subSteps);
-      return velocity.Linear - gravity * dt * (n - 1) / (2f * n);
+      float fraction = (n - 1f) / (2f * n);   // 0 for one sub-step, 1/4 for two, 3/8 for four
+      return velocity.Linear - gravity * (dt * fraction);
     }
 
     /// <summary>
