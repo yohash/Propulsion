@@ -109,7 +109,10 @@ Every physics step, after ECSPhysics2D creates the step's bodies and shapes and 
 - **Mass and inertia are read from the engine** every step, so the response is right whatever the body's shapes and density.
 - **Sub-steps are handled exactly.** Box2D v3 splits each step into sub-steps (4 by default), and a force is held across them. The gains are solved for the world's actual sub-step count and timestep, so the response keeps exactly the requested frequency and damping. Gains solved for one step would lose that, and at low damping can go unstable.
 
-**In Unity Physics** there is no force accumulator: anything that pushes a body adds to its `PhysicsVelocity` before the step. `Propulsion3DSystemGroup` runs before `PhysicsSystemGroup` and does the same, adding the linear impulse `mass x acceleration x dt` and the angular impulse `torque x dt`, with the torque from the body's own principal inertia and axes. It only ever adds to the velocity, so it combines with every other system that pushes the body, in any order. Because the velocity changes once, before the step, Unity Physics' own sub-steps (`PhysicsStep.SubstepCount`) don't change the response: the gains are solved for one sub-step.
+**In Unity Physics** there is no force accumulator: anything that pushes a body adds to its `PhysicsVelocity` before the step. `Propulsion3DSystemGroup` runs before `PhysicsSystemGroup` and does the same, adding the linear impulse `mass x acceleration x dt` and the angular impulse `torque x dt`, with the torque from the body's own principal inertia and axes. It only ever adds to the velocity, so it combines with every other system that pushes the body.
+
+- **Order your impulse writers after `Propulsion3DSystemGroup`** (and before `PhysicsSystemGroup`): `[UpdateAfter(typeof(Propulsion3DSystemGroup))]`, `[UpdateBefore(typeof(PhysicsSystemGroup))]`. Unlike Box2D's accumulator, order matters here: the controllers read the body's velocity, so a push added *before* the group is read as the body's own motion, and the damper cancels part of it on the step it lands. A steady push then settles the body at `F / (m K) x (1 - D dt)` instead of `F / (m K)` (0.66 of it at 2 Hz, critically damped, 60 Hz physics). After the group, a push acts exactly like a force. Target writers still go *before* the group.
+- **Sub-steps don't change the response.** The velocity changes once, before the step, so the gains are solved for one sub-step whatever `PhysicsStep.SubstepCount` is. Unity Physics does apply *gravity* once per sub-step, which leaves a fixed extra `G dt (N - 1) / (2N)` in the velocity at every step boundary; the backend takes it out before control, so gravity, compensated or not, is exact for any sub-step count.
 
 ## The body's own damping
 
@@ -162,7 +165,8 @@ Only gravity is cancelled. Every other force still acts on the body, which is wh
 ## Unity Physics backend details
 
 - **Timestep:** the fixed-step group's `Time.DeltaTime`, the `dt` Unity Physics simulates with.
-- **Sub-steps:** always 1 (see [How the forces combine](#how-the-forces-combine)), whatever `PhysicsStep.SubstepCount` is.
+- **Sub-steps:** gains are solved for 1, whatever `PhysicsStep.SubstepCount` is, and the velocity the position controller works with has the per-sub-step gravity term taken out (see [How the forces combine](#how-the-forces-combine)).
+- **Impulse writers** (pushes, explosions, wind) belong after `Propulsion3DSystemGroup` and before `PhysicsSystemGroup`; target writers before the group.
 - **Schedule:** `Propulsion3DSystemGroup` is in `FixedStepSimulationSystemGroup`, before `PhysicsSystemGroup`. It runs `PdTargetVelocity3DSystem`, then `PdTargetInitialization3DSystem`, then `PdPosition3DSystem` and `PdRotation3DSystem`, in the same order as 2D, for the same reason.
 - **Mass and inertia** come from `PhysicsMass`, with the body's uniform scale applied as Unity Physics applies it. Bodies with infinite mass or inertia are left alone, and locked rotation axes get no torque.
 - **Centre of mass:** the body's `LocalTransform` plus `PhysicsMass.CenterOfMass`. Unity Physics bodies don't sleep, so there's no sleep handling.

@@ -14,11 +14,16 @@ namespace Yohash.Propulsion.Entities.UnityPhysics
   ///      PhysicsGravityFactor, 1 if absent) and the step's dt;
   ///   2. ask <see cref="PdControl3D"/> for the acceleration, with gains solved for that dt and
   ///      <b>one sub-step</b>: the impulse changes the velocity once, before the step, so Unity
-  ///      Physics' own sub-steps (PhysicsStep.SubstepCount) don't change the response;
+  ///      Physics' own sub-steps (PhysicsStep.SubstepCount) don't change the response. Unity
+  ///      Physics does apply <i>gravity</i> once per sub-step, which leaves a fixed extra velocity
+  ///      at every step boundary; the controller works with the velocity less that part
+  ///      (<see cref="UnityPhysicsState.ControlVelocity"/>), so gravity, compensated or not, is
+  ///      exact whatever the sub-step count;
   ///   3. add the linear impulse mass x acceleration x dt to <c>PhysicsVelocity</c>.
   ///
   /// The velocity is only ever <b>added to</b>, never set, so the controller combines with every
   /// other system that pushes the body, and with gravity, contacts and the body's own damping.
+  /// Other pushes should land <b>after</b> <see cref="Propulsion3DSystemGroup"/>: see there.
   /// </summary>
   [UpdateInGroup(typeof(Propulsion3DSystemGroup))]
   [UpdateAfter(typeof(PdTargetInitialization3DSystem))]
@@ -36,6 +41,7 @@ namespace Yohash.Propulsion.Entities.UnityPhysics
     {
       float dt = SystemAPI.Time.DeltaTime;
       if (!SystemAPI.TryGetSingleton<PhysicsStep>(out var step)) { step = PhysicsStep.Default; }
+      int engineSubSteps = math.max(1, step.SubstepCount);
 
       foreach (var (controller, velocity, mass, transform, entity) in SystemAPI
                  .Query<RefRW<PdPosition3D>, RefRW<PhysicsVelocity>, RefRO<PhysicsMass>, RefRO<LocalTransform>>()
@@ -46,11 +52,12 @@ namespace Yohash.Propulsion.Entities.UnityPhysics
           ? SystemAPI.GetComponent<PhysicsGravityFactor>(entity).Value
           : 1f;
 
+        float3 gravity = UnityPhysicsState.Gravity(step, gravityFactor);
         float3 acceleration = PdControl3D.Acceleration(
           ref controller.ValueRW,
           UnityPhysicsState.CenterOfMass(transform.ValueRO, mass.ValueRO),
-          UnityPhysicsState.LinearVelocity(velocity.ValueRO),
-          UnityPhysicsState.Gravity(step, gravityFactor),
+          UnityPhysicsState.ControlVelocity(velocity.ValueRO, gravity, dt, engineSubSteps),
+          gravity,
           dt,
           1
         );

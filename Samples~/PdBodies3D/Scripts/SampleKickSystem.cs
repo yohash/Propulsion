@@ -3,17 +3,20 @@ using Unity.Entities;
 using Unity.Physics;
 using Unity.Physics.Extensions;
 using Unity.Physics.Systems;
+using Yohash.Propulsion.Entities.UnityPhysics;
 using Unity.Transforms;
 
 namespace Yohash.Propulsion.Entities.Samples.Bodies3D
 {
   /// <summary>
   /// Sample only: periodically hits bodies with a <see cref="SampleKick"/> with an off-centre
-  /// impulse, added to their velocity before the physics step like any other push. The body is
+  /// impulse, added to their velocity before the physics step like any other push, after
+  /// Propulsion3DSystemGroup as the backend recommends for impulse writers. The body is
   /// knocked away and spun; its controllers then pull it back, at their tuned frequency and
   /// damping.
   /// </summary>
   [UpdateInGroup(typeof(FixedStepSimulationSystemGroup))]
+  [UpdateAfter(typeof(Propulsion3DSystemGroup))]
   [UpdateBefore(typeof(PhysicsSystemGroup))]
   [BurstCompile]
   public partial struct SampleKickSystem : ISystem

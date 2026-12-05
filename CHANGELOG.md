@@ -20,12 +20,14 @@ The Unity Physics (3D) backend, alongside ECSPhysics2D.
   - outputs applied as linear and angular impulses, only ever added to `PhysicsVelocity`, so they combine with every other push;
   - gains solved for the fixed-step `dt` and one sub-step, which stays exact whatever `PhysicsStep.SubstepCount` is;
   - gravity from `PhysicsStep.Gravity` × `PhysicsGravityFactor`; world angular velocity converted from Unity Physics' inertia frame; mass and inertia scaled with the body; infinite-mass bodies and locked rotation axes left alone.
+  - Unity Physics applies gravity once per sub-step; the position controller takes the resulting fixed term (`G dt (N − 1) / (2N)`) out of the velocity it works with, so gravity, compensated or not, is exact for any `SubstepCount`.
 - Sample: **PD bodies 3D (Unity Physics)**, drawn with Unity Physics' debug display.
 - Tests: the 3D controllers in EditMode, and engine tests that measure frequency and damping in Unity Physics, for position (including with 2 sub-steps) and rotation (unequal and tilted principal axes).
 
 ### Documented
 
 - A body's own damping (`PhysicsDamping`, or ECSPhysics2D's `LinearDamping` / `AngularDamping`) belongs to the body, like friction, and acts on top of the controller's damping.
+- In Unity Physics, impulse writers (pushes, explosions, wind) belong after `Propulsion3DSystemGroup` and before `PhysicsSystemGroup`. A push added before the group is read as the body's own velocity and partly cancelled by the damper, settling a steady push at `F (1 − D dt) / (m K)` instead of `F / (m K)`.
 
 ## [0.1.0] - 2026-12-05
 
