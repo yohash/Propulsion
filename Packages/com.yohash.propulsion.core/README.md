@@ -58,7 +58,7 @@ The 1-axis and 2D overloads work the same way: `float` or `float2` positions, an
 | A velocity change or impulse at the start of the step (`v += a * dt`, or `m * a * dt`) | `1`, whatever the engine |
 | **Unity Physics** (`com.unity.physics`): it has no force accumulator, so a system changes `PhysicsVelocity` before the step, e.g. `velocity.ApplyLinearImpulse(physicsMass, m * a * dt)`. That's the row above. | `1`, even when `PhysicsStep.SubstepCount` > 1 |
 
-The Unity Physics row follows from how it applies velocity changes; it hasn't been measured in the engine yet.
+The Unity Physics row is measured in the engine: Propulsion Entities' Unity Physics tests give the requested frequency and damping with `subSteps` = 1 (2 Hz / 0.3, 6 Hz / 0.2 and 10 Hz / 0.1), and the same response with `SubstepCount` = 2 (`SubStepsDontChangeTheResponse`). Gravity is different: Unity Physics applies it in every sub-step, so cancelling it exactly under sub-steps needs the correction Propulsion Entities makes (see its README's **How the forces combine**).
 
 Gains solved for the wrong sub-step count still settle at most settings, but lose the exact tuning. At low damping they can go unstable: for example, 1-step gains at 10 Hz and damping 0.1, run under 4 sub-steps.
 

@@ -1,13 +1,13 @@
 # Propulsion Entities
 
-Stable PD control for Unity ECS physics bodies. Add a component, set a target, and the body is pushed towards it by **forces**, with exactly the frequency and damping you ask for. The forces are added to the physics engine's own accumulator, so they combine with everything else in the scene: gravity, contacts, explosions, force fields and your own systems. Knock a controlled body away and it recovers at its tuned rate; push it steadily and it leans into the push like a spring.
+Stable PD control for Unity ECS physics bodies, in 2D and 3D. Add a component, set a target, and the body is pushed towards it by **forces** (in Unity Physics, the equivalent impulses), with exactly the frequency and damping you ask for. They are added to what the physics engine already applies, never overwriting anything, so they combine with everything else in the scene: gravity, contacts, explosions, force fields and your own systems. Knock a controlled body away and it recovers at its tuned rate; push it steadily and it leans into the push like a spring.
 
 All the maths comes from [Propulsion Core](../com.yohash.propulsion.core). This package holds the components, authoring and per-engine systems.
 
 | Physics backend | Status | Compiles when installed |
 |---|---|---|
 | **ECSPhysics2D** (`com.ecsphysics2d.core`, Box2D v3 via `UnityEngine.LowLevelPhysics2D`) | ✅ 0.1.0 | `com.ecsphysics2d.core` 0.3.0 or newer |
-| **Unity Physics** (`com.unity.physics`) | Planned for 0.2.0 | — |
+| **Unity Physics** (`com.unity.physics`, 3D) | ✅ 0.2.0 | `com.unity.physics` 1.4.6 or newer |
 
 Each backend lives in its own assembly, which compiles only when its physics package is installed. Neither physics package is a hard dependency.
 
@@ -18,10 +18,10 @@ Requires Unity 6 (6000.3) or newer and Entities 1.4.4 or newer.
 Unity can't resolve a package's git-hosted dependencies by itself, so install them first, in this order. Use **+ > Add package from git URL...** in the Package Manager:
 
 1. **Propulsion Core:** `https://github.com/yohash/Propulsion.git#upm-core`
-2. **Your physics package**, e.g. ECSPhysics2D: `https://github.com/yohash/ECSPhysics2D.git#upm`
+2. **Your physics package:** ECSPhysics2D for 2D (`https://github.com/yohash/ECSPhysics2D.git#upm`), and/or Unity Physics for 3D (`com.unity.physics`, from Unity's registry: **+ > Add package by name...**)
 3. **Propulsion Entities:** `https://github.com/yohash/Propulsion.git#upm-entities`
 
-Pin releases with tags instead, e.g. `#core-v0.1.0` and `#entities-v0.1.0`. Entities, Burst and Mathematics come from Unity's registry automatically.
+Pin releases with tags instead, e.g. `#core-v0.1.0` and `#entities-v0.2.0`. Entities, Burst and Mathematics come from Unity's registry automatically.
 
 ## Quick start
 
@@ -47,7 +47,14 @@ entityManager.AddComponentData(mover, PdRotation2D.WithTarget(settings, math.rad
 entityManager.AddComponentData(mover, new PdPositionHistory2D());   // optional: derive TargetVelocity
 ```
 
-**Then move the targets** from your own system, ordered before the backend's group:
+**In 3D (Unity Physics)** it's the same, with `PdPosition3D` / `PdRotation3D` (a `float3` position, a `quaternion` orientation and world-space angular velocity) and their 3D histories. In the editor, add **Propulsion > PD Body 3D** (`PdBody3DAuthoring`) next to a standard `Rigidbody` and `Collider`, which Unity Physics bakes into a dynamic body.
+
+```csharp
+entityManager.AddComponentData(body, PdPosition3D.AtRest(settings));
+entityManager.AddComponentData(body, PdRotation3D.WithTarget(settings, quaternion.RotateY(math.radians(90f))));
+```
+
+**Then move the targets** from your own system, ordered before the backend's group (`Propulsion2DSystemGroup` or `Propulsion3DSystemGroup`):
 
 ```csharp
 [UpdateInGroup(typeof(FixedStepSimulationSystemGroup))]
@@ -86,6 +93,8 @@ How it works: each controller has a `TargetInitialized` flag. **At rest is the d
 | `PdRotation2D` | Turns the body towards `TargetAngle` (radians), the short way round, with a torque. Has `Settings`, `TargetAngularVelocity` (rad/s), `Feedforward` and `TargetInitialized`. Create it with `AtRest` or `WithTarget`. |
 | `PdPositionHistory2D` | **Opt-in.** Derives `PdPosition2D.TargetVelocity` every step from how far the target moved. See [Target velocity](#target-velocity-supplied-or-derived). |
 | `PdRotationHistory2D` | **Opt-in.** The same for `PdRotation2D.TargetAngularVelocity`, wrap-safe. |
+| `PdPosition3D`, `PdRotation3D` | The 3D controllers: a `float3` target position, and a world-space `quaternion` target orientation with a world-space angular velocity (rad/s). The rotation turns the shortest way, using the body's own inertia, whatever its shape. Same fields, helpers and initial conditions as 2D. |
+| `PdPositionHistory3D`, `PdRotationHistory3D` | **Opt-in.** The 3D derivation; the rotation's is the shortest way, so a quaternion sign flip isn't a turn. |
 | `PdGainsCache` | Embedded in each controller: the gains solved for the current settings, timestep and sub-step count. Internal; never authored. |
 
 **Choosing settings:** with damping 1, the error to a stationary target falls to about 5% after `0.75 / frequency` seconds. Damping below 1 overshoots; above 1 is sluggish. Any frequency is stable. See Propulsion Core's README for the details.
@@ -99,6 +108,17 @@ Every physics step, after ECSPhysics2D creates the step's bodies and shapes and 
 - **Other forces are disturbances the controller resists, like a spring.** A steady push `F` settles the body `F / (m K)` off target, where K is its stiffness; a kick is recovered at the tuned frequency and damping. Passive effects such as drag zones only add damping, so they can't destabilise it.
 - **Mass and inertia are read from the engine** every step, so the response is right whatever the body's shapes and density.
 - **Sub-steps are handled exactly.** Box2D v3 splits each step into sub-steps (4 by default), and a force is held across them. The gains are solved for the world's actual sub-step count and timestep, so the response keeps exactly the requested frequency and damping. Gains solved for one step would lose that, and at low damping can go unstable.
+
+**In Unity Physics** there is no force accumulator: anything that pushes a body adds to its `PhysicsVelocity` before the step. `Propulsion3DSystemGroup` runs before `PhysicsSystemGroup` and does the same, adding the linear impulse `mass x acceleration x dt` and the angular impulse `torque x dt`, with the torque from the body's own principal inertia and axes. It only ever adds to the velocity, so it combines with every other system that pushes the body.
+
+- **Order your impulse writers after `Propulsion3DSystemGroup`** (and before `PhysicsSystemGroup`): `[UpdateAfter(typeof(Propulsion3DSystemGroup))]`, `[UpdateBefore(typeof(PhysicsSystemGroup))]`. Unlike Box2D's accumulator, order matters here: the controllers read the body's velocity, so a push added *before* the group is read as the body's own motion, and the damper cancels part of it on the step it lands. A steady push then settles the body at `F / (m K) x (1 - D dt)` instead of `F / (m K)` (0.66 of it at 2 Hz, critically damped, 60 Hz physics). After the group, a push acts exactly like a force. Target writers still go *before* the group.
+- **Sub-steps don't change the response.** The velocity changes once, before the step, so the gains are solved for one sub-step whatever `PhysicsStep.SubstepCount` is. Unity Physics does apply *gravity* once per sub-step, which leaves a fixed extra `G dt (N - 1) / (2N)` in the velocity at every step boundary; the backend takes it out before control, so gravity, compensated or not, is exact for any sub-step count.
+
+## The body's own damping
+
+A physics body can have damping (drag) of its own: `PhysicsDamping` in Unity Physics (from a `Rigidbody`'s Linear and Angular Damping, or Unity Physics' body authoring, which defaults to 0.01 and 0.05), and `LinearDamping` / `AngularDamping` on ECSPhysics2D's `PhysicsBodyComponent`. **It belongs to the body, like friction, and acts on top of the controller.** So a controller with damping 0 on a body with drag still loses a little energy.
+
+The effect is small: drag `c` raises the effective damping ratio by about `c / (2 x 2pi x frequency)`, e.g. 0.002 for an angular damping of 0.05 at 2 Hz, but 0.04 at 0.1 Hz. Set the body's damping to 0 for the controller's damping alone.
 
 ## Target velocity: supplied or derived
 
@@ -123,7 +143,7 @@ using the physics engine's own `dt`. You then only ever write the target positio
 
 ## Gravity
 
-`CompensateGravity` (on by default in authoring) cancels exactly the gravity acting on the body: the physics world's gravity times the body's gravity scale, read each step, so a negative or changing gravity scale works too. Without it, a position controller settles `g / K` below its target, about 7.6 cm at 2 Hz with 60 Hz physics.
+`CompensateGravity` (on by default in authoring) cancels exactly the gravity acting on the body, read each step: the physics world's gravity times the body's gravity scale (ECSPhysics2D), or `PhysicsStep.Gravity` times `PhysicsGravityFactor` (Unity Physics; a factor of 1 if the body has none). A negative or changing scale works too. Without it, a position controller settles `g / K` below its target, about 7.6 cm at 2 Hz with 60 Hz physics.
 
 Only gravity is cancelled. Every other force still acts on the body, which is what lets a controlled body be pushed around. A body resting on the ground with a target above it lifts off and hovers there.
 
@@ -131,7 +151,8 @@ Only gravity is cancelled. Every other force still acts on the body, which is wh
 
 - World space, metres, seconds, **radians** and radians per second. Unity's 2D physics reports angular velocity in degrees per second; the backend converts it, so everything on these components is radians.
 - Positions are the body's **centre of mass**. For shapes centred on the GameObject this is its position; for offset shapes, starting `AtRest` takes care of the difference.
-- Rotation is about Z, counter-clockwise.
+- 2D rotation is about Z, counter-clockwise.
+- 3D orientations are world-space unit quaternions, and 3D angular velocities are **world-space** vectors in rad/s. Unity Physics stores a body's angular velocity in its inertia frame; the backend converts it.
 
 ## ECSPhysics2D backend details
 
@@ -140,6 +161,15 @@ Only gravity is cancelled. Every other force still acts on the body, which is wh
 - **Schedule:** `Propulsion2DSystemGroup` is in `FixedStepSimulationSystemGroup`, after `BuildPhysicsWorldSystem`, `ShapeCreationSystem` and `CompoundShapeBuilderSystem`, and before `PhysicsSimulationSystem`. It runs `PdTargetVelocity2DSystem`, then `PdTargetInitialization2DSystem` (controllers starting at rest take their targets from the body), then `PdPosition2DSystem` and `PdRotation2DSystem`. Initialisation comes after derivation so that, with a system writing the target every step, the jump from the body's pose to the written target is never read as a velocity.
 - **Sleeping bodies** stay asleep while either the controller's feedback (its response to position and velocity error) or the net acceleration they'd feel (its output plus gravity) is negligible. So a body at rest on its target stays asleep whether it's hovering with gravity compensated, resting on the ground without it, or hanging at its sag. Moving its target wakes it.
 - The systems run on the main thread, as ECSPhysics2D's own force systems do.
+
+## Unity Physics backend details
+
+- **Timestep:** the fixed-step group's `Time.DeltaTime`, the `dt` Unity Physics simulates with.
+- **Sub-steps:** gains are solved for 1, whatever `PhysicsStep.SubstepCount` is, and the velocity the position controller works with has the per-sub-step gravity term taken out (see [How the forces combine](#how-the-forces-combine)).
+- **Impulse writers** (pushes, explosions, wind) belong after `Propulsion3DSystemGroup` and before `PhysicsSystemGroup`; target writers before the group.
+- **Schedule:** `Propulsion3DSystemGroup` is in `FixedStepSimulationSystemGroup`, before `PhysicsSystemGroup`. It runs `PdTargetVelocity3DSystem`, then `PdTargetInitialization3DSystem`, then `PdPosition3DSystem` and `PdRotation3DSystem`, in the same order as 2D, for the same reason.
+- **Mass and inertia** come from `PhysicsMass`, with the body's uniform scale applied as Unity Physics applies it. Bodies with infinite mass or inertia are left alone, and locked rotation axes get no torque.
+- **Centre of mass:** the body's `LocalTransform` plus `PhysicsMass.CenterOfMass`. Unity Physics bodies don't sleep, so there's no sleep handling.
 
 ## Sample
 
@@ -152,6 +182,8 @@ Only gravity is cancelled. Every other force still acts on the body, which is wh
 
 Open `PdBodies2D.unity`, enable **ECS Physics 2D > Debug Draw Enabled**, and press Play.
 
+**PD bodies 3D (Unity Physics):** the same four bodies in 3D: a box kicked off-centre, a box launched around a horizontal circle, a box holding against a steady wind while snapping its heading, and a missile launched in motion that chases the point above the circling box. The bodies are drawn with Unity Physics' debug display (collider outlines), so no render pipeline or Entities Graphics is needed. Open `PdBodies3D.unity`, turn on **Gizmos** in the Game view, and press Play. (The debug display only draws bodies with a `LocalToWorld`. Baked bodies have one; the sample's bodies are created in code, so it adds it. Do the same for bodies you create in code and want to see.)
+
 ## Tests
 
 - **`yohash.propulsion.entities.tests.editor`** needs no physics package. It covers:
@@ -159,6 +191,8 @@ Open `PdBodies2D.unity`, enable **ECS Physics 2D > Debug Draw Enabled**, and pre
   - the control functions under Box2D's sub-stepped integrator (exact poles, gravity, offsets under other forces, the angle wrap);
   - target initialisation and the `AtRest` / `WithTarget` helpers;
   - target-velocity derivation, including teleport resets and starting in motion.
+- **`yohash.propulsion.entities.tests.editor`** also covers the 3D controllers, derivation and initialisation: exact poles, the shortest turn, quaternion sign flips and the per-step-writer order.
+- **`yohash.propulsion.entities.tests.unityphysics`** compiles only with Unity Physics installed. It measures frequency and damping in the engine for position (also with `SubstepCount` = 2) and for rotation (unequal and tilted principal axes), and checks gravity and gravity factors, the body's own damping adding to the controller's, other impulses, infinite-mass bodies, initial conditions, and the system order.
 - **`yohash.propulsion.entities.tests.physics2d`** compiles only with ECSPhysics2D installed. It runs the backend in a real Entities world against Box2D v3. It measures frequency and damping in the engine, and checks gravity compensation, forces combining with ECSPhysics2D's own `PhysicsForce`, sleeping, moving-target tracking, bodies starting at rest (offset shapes, spawned moving, re-holding) and followers launched in motion.
 
 To run them from the package, add it to your project's `testables`:
@@ -169,7 +203,6 @@ To run them from the package, add it to your project's `testables`:
 
 ## Roadmap
 
-- **0.2.0:** the Unity Physics backend (`com.unity.physics`), alongside ECSPhysics2D.
 - **0.3.0:** force and torque limits (`MaxForce`, `MaxTorque`), for actuators that can be overpowered.
 
 ## License
