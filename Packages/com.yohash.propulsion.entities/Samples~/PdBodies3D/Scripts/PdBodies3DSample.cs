@@ -35,7 +35,9 @@ namespace Yohash.Propulsion.Entities.Samples.Bodies3D
   ///
   /// The bodies are created in code, so the scene only needs a camera and this component. They
   /// are drawn with Unity Physics' debug display (collider outlines); turn on <b>Gizmos</b> in the
-  /// Game view to see them. No render pipeline or Entities Graphics is needed.
+  /// Game view to see them. No render pipeline or Entities Graphics is needed. The display only
+  /// draws bodies with a <c>LocalToWorld</c>, which baking adds but code-created entities don't
+  /// get, so <c>CreateBody</c> adds it.
   ///
   /// Bodies use Unity Physics' default damping (0.01 linear, 0.05 angular), which adds slightly
   /// to the controllers' own damping.
@@ -127,6 +129,9 @@ namespace Yohash.Propulsion.Entities.Samples.Bodies3D
 
       var entity = em.CreateEntity();
       em.AddComponentData(entity, LocalTransform.FromPositionRotation(position, rotation));
+      // created in code, so add LocalToWorld ourselves (baking would): Unity Physics' debug
+      // display only draws bodies that have it
+      em.AddComponentData(entity, new LocalToWorld { Value = float4x4.TRS(position, rotation, new float3(1f)) });
       em.AddComponentData(entity, new PhysicsCollider { Value = collider });
       em.AddComponentData(entity, physicsVelocity);
       em.AddComponentData(entity, mass);

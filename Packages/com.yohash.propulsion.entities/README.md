@@ -182,7 +182,7 @@ Only gravity is cancelled. Every other force still acts on the body, which is wh
 
 Open `PdBodies2D.unity`, enable **ECS Physics 2D > Debug Draw Enabled**, and press Play.
 
-**PD bodies 3D (Unity Physics):** the same four bodies in 3D: a box kicked off-centre, a box launched around a horizontal circle, a box holding against a steady wind while snapping its heading, and a missile launched in motion that chases the point above the circling box. The bodies are drawn with Unity Physics' debug display (collider outlines), so no render pipeline or Entities Graphics is needed. Open `PdBodies3D.unity`, turn on **Gizmos** in the Game view, and press Play.
+**PD bodies 3D (Unity Physics):** the same four bodies in 3D: a box kicked off-centre, a box launched around a horizontal circle, a box holding against a steady wind while snapping its heading, and a missile launched in motion that chases the point above the circling box. The bodies are drawn with Unity Physics' debug display (collider outlines), so no render pipeline or Entities Graphics is needed. Open `PdBodies3D.unity`, turn on **Gizmos** in the Game view, and press Play. (The debug display only draws bodies with a `LocalToWorld`. Baked bodies have one; the sample's bodies are created in code, so it adds it. Do the same for bodies you create in code and want to see.)
 
 ## Tests
 
