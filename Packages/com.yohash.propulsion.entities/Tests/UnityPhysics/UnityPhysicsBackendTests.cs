@@ -155,9 +155,14 @@ namespace Yohash.Propulsion.Entities.Tests.UnityPhysics
     //    GRAVITY AND THE BODY'S OWN DAMPING
     // ******************************************************************
 
-    [Test]
-    public void HoldsItsTargetUnderGravityWhenCompensating()
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(4)]
+    public void HoldsItsTargetUnderGravityWhenCompensating(int substepCount)
     {
+      // Unity Physics applies gravity once per sub-step; without the backend's correction for
+      // it, 2 and 4 sub-steps would hold the body 6.5 mm and 9.8 mm high at 2 Hz
+      test.SetPhysicsStep(PhysicsStep.Default.Gravity, substepCount);
       var start = new float3(0f, 5f, 0f);
       var ball = test.CreateSphere(start);
       AddPosition(ball, 2f, 1f, start, compensateGravity: true);
@@ -175,9 +180,11 @@ namespace Yohash.Propulsion.Entities.Tests.UnityPhysics
       Assert.Less(math.length(test.CenterOfMass(ball) - start), 1e-3f);
     }
 
-    [Test]
-    public void SagsByGravityOverStiffnessWithoutCompensation()
+    [TestCase(1)]
+    [TestCase(2)]
+    public void SagsByGravityOverStiffnessWithoutCompensation(int substepCount)
     {
+      test.SetPhysicsStep(PhysicsStep.Default.Gravity, substepCount);
       var start = new float3(0f, 5f, 0f);
       var ball = test.CreateSphere(start);
       AddPosition(ball, 2f, 1f, start, compensateGravity: false);
@@ -208,10 +215,26 @@ namespace Yohash.Propulsion.Entities.Tests.UnityPhysics
     // ******************************************************************
 
     [Test]
-    public void OtherImpulsesStillActAndSettleToAnOffset()
+    public void ImpulsesAddedAfterTheGroupActAsForcesAndSettleToAnOffset()
     {
-      // another system pushing with a steady 3 N (an impulse of 3 x dt each step, before the step):
-      // the controller resists it like a spring, settling F / (m K) off target
+      // another system pushing with a steady 3 N, ordered as recommended (after
+      // Propulsion3DSystemGroup, before PhysicsSystemGroup): the controller resists it like a
+      // spring, settling F / (m K) off target, as a force does in 2D
+      var ball = test.CreateSphere(float3.zero, gravityFactor: 0f);
+      AddPosition(ball, 2f, 1f, float3.zero, compensateGravity: false);
+      test.EntityManager.AddComponentData(ball, new TestPush { Force = new float3(3f, 0f, 0f) });
+      for (int k = 0; k < 300; k++) { test.Step(); }
+
+      float offset = 3f / Position(ball).Cache.Gains.Stiffness;   // 1 kg
+      Assert.AreEqual(offset, test.CenterOfMass(ball).x, 1e-3f);
+    }
+
+    [Test]
+    public void ImpulsesAddedBeforeTheGroupArePartlyReadAsTheBodysVelocity()
+    {
+      // the documented reason for that ordering: a push added before the group is in the
+      // velocity the controller reads, so its damper cancels part of it on the step it lands,
+      // settling the body at F (1 - D dt) / (m K)
       var ball = test.CreateSphere(float3.zero, gravityFactor: 0f);
       AddPosition(ball, 2f, 1f, float3.zero, compensateGravity: false);
       for (int k = 0; k < 300; k++) {
@@ -220,7 +243,8 @@ namespace Yohash.Propulsion.Entities.Tests.UnityPhysics
         test.EntityManager.SetComponentData(ball, velocity);
         test.Step();
       }
-      float offset = 3f / Position(ball).Cache.Gains.Stiffness;   // 1 kg
+      var gains = Position(ball).Cache.Gains;
+      float offset = 3f * (1f - gains.Damper * Dt) / gains.Stiffness;
       Assert.AreEqual(offset, test.CenterOfMass(ball).x, 1e-3f);
     }
 

@@ -19,10 +19,28 @@ namespace Yohash.Propulsion.Entities.UnityPhysics
       return mass.GetCenterOfMassWorldSpace(transform.Scale, transform.Position, transform.Rotation);
     }
 
-    /// <summary>The velocity of the body's centre of mass, world space.</summary>
+    /// <summary>The velocity of the body's centre of mass, world space, as Unity Physics reports it.</summary>
     public static float3 LinearVelocity(in PhysicsVelocity velocity)
     {
       return velocity.Linear;
+    }
+
+    /// <summary>
+    /// The velocity the position controller works with: the reported velocity, less the part of
+    /// it that comes from Unity Physics applying gravity once per <b>sub-step</b>.
+    ///
+    /// With N sub-steps of h = dt / N, gravity G is added to the velocity at the start of each
+    /// sub-step, before positions are integrated. Over a step the body therefore moves
+    /// G dt^2 (N + 1) / (2N), not the G dt^2 of gravity applied once before the step, so at every
+    /// step boundary the reported velocity carries a fixed extra G dt (N - 1) / (2N). Removing it
+    /// makes the body follow the single-step model exactly (v1 = v0 + (a + G) dt,
+    /// p1 = p0 + v1 dt), so gravity, compensated or not, behaves exactly whatever SubstepCount is.
+    /// For N = 1 it is the reported velocity.
+    /// </summary>
+    public static float3 ControlVelocity(in PhysicsVelocity velocity, float3 gravity, float dt, int subSteps)
+    {
+      int n = math.max(1, subSteps);
+      return velocity.Linear - gravity * dt * (n - 1) / (2f * n);
     }
 
     /// <summary>
