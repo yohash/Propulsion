@@ -11,6 +11,7 @@
         "Unity.Transforms",
         "Unity.Core",
         "Unity.Collections",
+        "Unity.Burst",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],
