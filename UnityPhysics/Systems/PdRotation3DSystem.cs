@@ -15,7 +15,8 @@ namespace Yohash.Propulsion.Entities.UnityPhysics
   ///   2. ask <see cref="PdControl3D"/> for the world-space angular acceleration, with gains
   ///      solved for that dt and one sub-step;
   ///   3. turn it into a torque with the body's own principal inertia and axes, and add the
-  ///      angular impulse torque x dt to <c>PhysicsVelocity</c>.
+  ///      angular impulse torque x dt to <c>PhysicsVelocity</c>, within the controller's
+  ///      <see cref="PdRotation3D.MaxTorque"/>, if it has one.
   ///
   /// The velocity is only ever <b>added to</b>, never set. Locked rotation axes (infinite inertia)
   /// get no torque.
@@ -45,7 +46,9 @@ namespace Yohash.Propulsion.Entities.UnityPhysics
           transform.ValueRO.Rotation,
           UnityPhysicsState.AngularVelocity(velocity.ValueRO, mass.ValueRO, transform.ValueRO),
           dt,
-          1
+          1,
+          mass.ValueRO.InertiaOrientation,
+          UnityPhysicsState.Inertia(mass.ValueRO, transform.ValueRO)
         );
         UnityPhysicsState.ApplyAngularAcceleration(ref velocity.ValueRW, mass.ValueRO, transform.ValueRO, angularAcceleration, dt);
       }

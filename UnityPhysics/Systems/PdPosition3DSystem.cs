@@ -19,7 +19,8 @@ namespace Yohash.Propulsion.Entities.UnityPhysics
   ///      at every step boundary; the controller works with the velocity less that part
   ///      (<see cref="UnityPhysicsState.ControlVelocity"/>), so gravity, compensated or not, is
   ///      exact whatever the sub-step count;
-  ///   3. add the linear impulse mass x acceleration x dt to <c>PhysicsVelocity</c>.
+  ///   3. add the linear impulse mass x acceleration x dt to <c>PhysicsVelocity</c>, within the
+  ///      controller's <see cref="PdPosition3D.MaxForce"/>, if it has one.
   ///
   /// The velocity is only ever <b>added to</b>, never set, so the controller combines with every
   /// other system that pushes the body, and with gravity, contacts and the body's own damping.
@@ -59,7 +60,8 @@ namespace Yohash.Propulsion.Entities.UnityPhysics
           UnityPhysicsState.ControlVelocity(velocity.ValueRO, gravity, dt, engineSubSteps),
           gravity,
           dt,
-          1
+          1,
+          UnityPhysicsState.Mass(mass.ValueRO, transform.ValueRO)
         );
         UnityPhysicsState.ApplyAcceleration(ref velocity.ValueRW, mass.ValueRO, transform.ValueRO, acceleration, dt);
       }
