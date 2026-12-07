@@ -5,6 +5,27 @@ All notable changes to this package will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Force and torque limits.
+
+### Added
+
+- `MaxForce` on `PdPosition2D` / `PdPosition3D` and `MaxTorque` on `PdRotation2D` / `PdRotation3D`: the strength of the body's engine or motor, in N and N m. 0 (the default) is unlimited, so existing controllers are unchanged.
+  - The approach speed is limited to what the capped acceleration can still stop from, so a capped step arrives without overshooting (at most 1.5% critically damped), where a plain clamp overshoots by 20 to 90%.
+  - The output, gravity compensation and feedforward included, is then scaled down to the cap, keeping its direction: an engine that can't carry its weight sinks at the shortfall, and a push stronger than the cap overpowers it.
+  - Below the cap, the output is exactly the uncapped controller's.
+  - The 3D torque cap uses the body's principal inertia and axes; locked axes play no part.
+- `PdLimits`, and `PdControl2D` / `PdControl3D` overloads taking the body's mass and inertia. The existing overloads stay unlimited.
+- Both backends pass each body's mass and inertia (scaled, in Unity Physics).
+- **Max Force** and **Max Torque** in `PdBody2DAuthoring` and `PdBody3DAuthoring`.
+- Samples: a capped lifter in 2D and 3D, climbing 5 m and turning 90 degrees every 4 seconds.
+- Tests: the limits in EditMode, and in both engines.
+
+### Changed
+
+- ECSPhysics2D: a sleeping body's wake check is judged without `MaxForce`, so a weak engine resting on its target stays asleep.
+
 ## [0.2.0] - 2026-12-06
 
 The Unity Physics (3D) backend, alongside ECSPhysics2D.
