@@ -27,6 +27,39 @@ namespace Yohash.Propulsion.Entities.Tests
     }
 
     [Test]
+    public void ClampScalesBackTheFeedbackAndKeepsTheFeedforward()
+    {
+      // 9.81 up of feedforward, 20 sideways of feedback, a cap of 14: the lift is kept
+      var feedforward = new float2(0f, 9.81f);
+      float2 clamped = PdLimits.Clamp(feedforward + new float2(20f, 0f), feedforward, 14f);
+      Assert.AreEqual(9.81f, clamped.y, 1e-4f);
+      Assert.AreEqual(14f, math.length(clamped), 1e-4f);
+
+      Assert.AreEqual(new float2(3f, 9.81f), PdLimits.Clamp(new float2(3f, 9.81f), feedforward, 14f), "within the cap: unchanged");
+    }
+
+    [Test]
+    public void AFeedforwardBeyondTheCapIsScaledDownAlone()
+    {
+      var feedforward = new float3(0f, 9.81f, 0f);
+      float3 clamped = PdLimits.Clamp(feedforward + new float3(5f, 0f, 0f), feedforward, 8f);
+      Assert.AreEqual(new float3(0f, 8f, 0f), clamped);
+      Assert.AreEqual(-8f, PdLimits.Clamp(3f, -9f, 8f), "1D: the feedforward's sign, not the output's");
+      Assert.AreEqual(8f, PdLimits.Clamp(20f, 2f, 8f));
+    }
+
+    [Test]
+    public void FeedbackScaleIsTheLargestThatFits()
+    {
+      var feedforward = new float3(0f, 3f, 0f);
+      var feedback = new float3(8f, 0f, 0f);
+      float s = PdLimits.FeedbackScale(feedforward, feedback, 5f);
+      Assert.AreEqual(0.5f, s, 1e-5f, "|(4, 3)| = 5");
+      Assert.AreEqual(1f, PdLimits.FeedbackScale(feedforward, feedback, 20f));
+      Assert.AreEqual(0f, PdLimits.FeedbackScale(feedforward, feedback, 3f));
+    }
+
+    [Test]
     public void LimitApproachLeavesTheOutputAloneWithinTheLimit()
     {
       var gains = StablePd.Gains(new StablePdSettings(2f, 1f), 1f / 60f, 1);

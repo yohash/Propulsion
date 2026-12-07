@@ -81,19 +81,28 @@ namespace Yohash.Propulsion.Entities.Tests
     [Test]
     public void APlainClampWouldOvershoot()
     {
-      // why the approach is limited: the same step, only clamped, brakes too late
-      var result = PositionStep(new StablePdSettings(2f, 1f), 10f, 1f, new float2(10f, 0f), 15f, plainClamp: true);
-      Assert.Greater(result.Overshoot, 0.15f);
+      // why the approach is limited: the same steps, only clamped, brake too late
+      foreach (float frequency in new[] { 2f, 4f, 6f }) {
+        foreach (float maxAcceleration in new[] { 2f, 10f }) {
+          var result = PositionStep(new StablePdSettings(frequency, 1f), maxAcceleration, 1f, new float2(10f, 0f), 30f, plainClamp: true);
+          Assert.Greater(result.Overshoot, 0.5f, $"{frequency} Hz, cap {maxAcceleration} m/s^2");
+        }
+      }
     }
 
     [Test]
     public void AnUnderdampedCapNeverOvershootsMoreThanUncapped()
     {
-      var settings = new StablePdSettings(2f, 0.5f);
-      var uncapped = PositionStep(settings, 0f, 1f, new float2(10f, 0f), 15f);
-      var capped = PositionStep(settings, 10f, 1f, new float2(10f, 0f), 15f);
-      Assert.Greater(uncapped.Overshoot, 0.1f);
-      Assert.LessOrEqual(capped.Overshoot, uncapped.Overshoot);
+      foreach (float damping in new[] { 0.3f, 0.5f, 0.7f }) {
+        foreach (float frequency in new[] { 1f, 2f, 4f, 6f }) {
+          var settings = new StablePdSettings(frequency, damping);
+          var uncapped = PositionStep(settings, 0f, 1f, new float2(10f, 0f), 30f);
+          foreach (float maxAcceleration in new[] { 2f, 10f, 50f }) {
+            var capped = PositionStep(settings, maxAcceleration, 1f, new float2(10f, 0f), 30f);
+            Assert.LessOrEqual(capped.Overshoot, uncapped.Overshoot, $"damping {damping}, {frequency} Hz, cap {maxAcceleration} m/s^2");
+          }
+        }
+      }
     }
 
     [Test]
@@ -136,6 +145,27 @@ namespace Yohash.Propulsion.Entities.Tests
     {
       float2 p = Hover(12f, out _);
       Assert.Less(math.length(p), 1e-4f);
+    }
+
+    [Test]
+    public void ACappedSidewaysMoveKeepsItsGravityCompensation()
+    {
+      // the cap goes to the feedback, never the feedforward: moving sideways, a hovering body
+      // keeps all of its lift and holds its altitude
+      var pd = PdPosition2D.WithTarget(new StablePdSettings(3f, 1f), new float2(5f, 0f), float2.zero, compensateGravity: true);
+      pd.MaxForce = 14f;
+      float2 p = float2.zero, v = float2.zero;
+      float lowest = 0f, furthest = 0f;
+      for (int k = 0; k < 600; k++) {
+        float2 a = PdControl2D.Acceleration(ref pd, p, v, Gravity, Dt, SubSteps, 1f);
+        Assert.LessOrEqual(math.length(a), 14.001f);
+        SubSteppedIntegrator.Step(ref p, ref v, a + Gravity, Dt, SubSteps);
+        lowest = math.min(lowest, p.y);
+        furthest = math.max(furthest, p.x);
+      }
+      Assert.Greater(lowest, -1e-3f, "no sinking during the move");
+      Assert.Less(furthest, 5f * 1.02f, "no overshoot");
+      Assert.Less(math.length(p - new float2(5f, 0f)), 1e-3f);
     }
 
     [Test]

@@ -42,8 +42,9 @@ namespace Yohash.Propulsion.Entities
     /// <summary>
     /// As <see cref="Acceleration(ref PdPosition3D, float3, float3, float3, float, int)"/>, limited
     /// to the controller's <c>MaxForce</c> for a body of <paramref name="mass"/> (kg): the approach
-    /// speed is limited so the body can still stop in time, and the output, feedforward included,
-    /// is scaled down to MaxForce / mass. See <see cref="PdLimits"/>. Unlimited when MaxForce or
+    /// speed is limited so the body can still stop in time, and the output is limited to
+    /// MaxForce / mass by scaling back the feedback, keeping the feedforward (gravity compensation
+    /// included) while it fits. See <see cref="PdLimits"/>. Unlimited when MaxForce or
     /// the mass is 0.
     /// </summary>
     public static float3 Acceleration(
@@ -77,7 +78,7 @@ namespace Yohash.Propulsion.Entities
         feedforward,
         maxAcceleration - math.length(feedforward)
       );
-      return PdLimits.ClampMagnitude(acceleration, maxAcceleration);
+      return PdLimits.Clamp(acceleration, feedforward, maxAcceleration);
     }
 
     /// <summary>
@@ -109,8 +110,8 @@ namespace Yohash.Propulsion.Entities
     /// A zero moment is a locked axis: it takes no torque and no part in the limit.
     ///
     /// The turning speed is limited so the body can still stop in time, using its inertia about
-    /// the axis it is turning on, and the output, feedforward included, is scaled down until its
-    /// torque is at most MaxTorque, keeping its direction. See <see cref="PdLimits"/>. Unlimited
+    /// the axis it is turning on, and the output is limited until its torque is at most MaxTorque,
+    /// by scaling back the feedback and keeping the feedforward while it fits. See <see cref="PdLimits"/>. Unlimited
     /// when MaxTorque is 0 or every moment is 0.
     /// </summary>
     public static float3 AngularAcceleration(
@@ -154,9 +155,16 @@ namespace Yohash.Propulsion.Entities
         }
       }
 
-      // the cap, on the torque the body's own inertia turns this into
-      float torque = math.length(MotionMath.AngularAccelerationToTorque(acceleration, rotation, inertiaTensorRotation, inertiaTensor));
-      return torque > controller.MaxTorque ? acceleration * (controller.MaxTorque / torque) : acceleration;
+      // the cap, on the torque the body's own inertia turns this into: the feedback is scaled
+      // back first, keeping the feedforward while it fits
+      float3 feedforward = controller.Feedforward;
+      float3 feedback = acceleration - feedforward;
+      float3 feedforwardTorque = MotionMath.AngularAccelerationToTorque(feedforward, rotation, inertiaTensorRotation, inertiaTensor);
+      float3 feedbackTorque = MotionMath.AngularAccelerationToTorque(feedback, rotation, inertiaTensorRotation, inertiaTensor);
+      float s = PdLimits.FeedbackScale(feedforwardTorque, feedbackTorque, controller.MaxTorque);
+      if (s > 0f) { return feedforward + s * feedback; }
+      float torque = math.length(feedforwardTorque);
+      return torque > controller.MaxTorque ? feedforward * (controller.MaxTorque / torque) : feedforward;
     }
 
     /// <summary>

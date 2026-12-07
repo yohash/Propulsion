@@ -42,8 +42,9 @@ namespace Yohash.Propulsion.Entities
     /// <summary>
     /// As <see cref="Acceleration(ref PdPosition2D, float2, float2, float2, float, int)"/>, limited
     /// to the controller's <c>MaxForce</c> for a body of <paramref name="mass"/> (kg): the approach
-    /// speed is limited so the body can still stop in time, and the output, feedforward included,
-    /// is scaled down to MaxForce / mass. See <see cref="PdLimits"/>. Unlimited when MaxForce or
+    /// speed is limited so the body can still stop in time, and the output is limited to
+    /// MaxForce / mass by scaling back the feedback, keeping the feedforward (gravity compensation
+    /// included) while it fits. See <see cref="PdLimits"/>. Unlimited when MaxForce or
     /// the mass is 0.
     /// </summary>
     public static float2 Acceleration(
@@ -77,7 +78,7 @@ namespace Yohash.Propulsion.Entities
         feedforward,
         maxAcceleration - math.length(feedforward)
       );
-      return PdLimits.ClampMagnitude(acceleration, maxAcceleration);
+      return PdLimits.Clamp(acceleration, feedforward, maxAcceleration);
     }
 
     /// <summary>
@@ -103,8 +104,8 @@ namespace Yohash.Propulsion.Entities
     /// <summary>
     /// As <see cref="AngularAcceleration(ref PdRotation2D, float, float, float, int)"/>, limited
     /// to the controller's <c>MaxTorque</c> for a body of rotational <paramref name="inertia"/>
-    /// (kg m^2): the turning speed is limited so the body can still stop in time, and the output,
-    /// feedforward included, is clamped to MaxTorque / inertia. See <see cref="PdLimits"/>.
+    /// (kg m^2): the turning speed is limited so the body can still stop in time, and the output is
+    /// limited to MaxTorque / inertia, keeping the feedforward while it fits. See <see cref="PdLimits"/>.
     /// Unlimited when MaxTorque or the inertia is 0.
     /// </summary>
     public static float AngularAcceleration(
@@ -136,7 +137,7 @@ namespace Yohash.Propulsion.Entities
         controller.Feedforward,
         maxAcceleration - math.abs(controller.Feedforward)
       );
-      return math.clamp(acceleration, -maxAcceleration, maxAcceleration);
+      return PdLimits.Clamp(acceleration, controller.Feedforward, maxAcceleration);
     }
 
     /// <summary>

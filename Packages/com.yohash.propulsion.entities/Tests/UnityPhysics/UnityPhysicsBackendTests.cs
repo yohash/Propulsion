@@ -382,6 +382,27 @@ namespace Yohash.Propulsion.Entities.Tests.UnityPhysics
       Assert.AreEqual(10f, test.CenterOfMass(ball).x, 1e-2f);
     }
 
+    [Test]
+    public void ACappedSidewaysMoveKeepsItsLift()
+    {
+      // the cap scales back the feedback, never the gravity compensation: a hovering 1 kg ball
+      // moved 5 m sideways by a 14 N engine holds its altitude
+      test.SetPhysicsStep(PhysicsStep.Default.Gravity, 1);
+      var start = new float3(0f, 5f, 0f);
+      var ball = test.CreateSphere(start);
+      var controller = PdPosition3D.WithTarget(new StablePdSettings(3f, 1f), start + new float3(4f, 0f, -3f), float3.zero, compensateGravity: true);
+      controller.MaxForce = 14f;
+      test.EntityManager.AddComponentData(ball, controller);
+
+      float lowest = start.y;
+      for (int k = 0; k < 300; k++) {
+        test.Step();
+        lowest = math.min(lowest, test.CenterOfMass(ball).y);
+      }
+      Assert.Greater(lowest, start.y - 1e-2f, "no sinking during the move");
+      Assert.Less(math.length(test.CenterOfMass(ball) - controller.TargetPosition), 1e-2f);
+    }
+
     [TestCase(1)]
     [TestCase(2)]
     public void AnEngineThatCantCarryTheWeightSinksAtTheShortfall(int substepCount)

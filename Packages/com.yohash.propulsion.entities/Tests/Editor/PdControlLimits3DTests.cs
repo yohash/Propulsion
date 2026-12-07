@@ -69,6 +69,26 @@ namespace Yohash.Propulsion.Entities.Tests
       Assert.AreEqual(-1.81f * 2f, v.y, 0.01f);
     }
 
+    [Test]
+    public void ACappedSidewaysMoveKeepsItsGravityCompensation()
+    {
+      var target = new float3(4f, 0f, -3f);
+      var pd = PdPosition3D.WithTarget(new StablePdSettings(3f, 1f), target, float3.zero, compensateGravity: true);
+      pd.MaxForce = 14f;
+      float3 p = float3.zero, v = float3.zero;
+      float lowest = 0f, furthest = 0f;
+      for (int k = 0; k < 600; k++) {
+        float3 a = PdControl3D.Acceleration(ref pd, p, v, Gravity, Dt, 1, 1f);
+        Assert.LessOrEqual(math.length(a), 14.001f);
+        SingleStepIntegrator3D.Step(ref p, ref v, a + Gravity, Dt);
+        lowest = math.min(lowest, p.y);
+        furthest = math.max(furthest, math.dot(p, math.normalize(target)));
+      }
+      Assert.Greater(lowest, -1e-3f, "no sinking during the move");
+      Assert.Less(furthest, 5f * 1.02f, "no overshoot");
+      Assert.Less(math.length(p - target), 1e-3f);
+    }
+
     private static readonly quaternion InertiaRotation = quaternion.Euler(0.4f, -0.7f, 0.2f);
     private static readonly float3 Inertia = new float3(1f, 4f, 9f);
 
