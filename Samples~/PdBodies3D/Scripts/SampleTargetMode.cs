@@ -8,5 +8,11 @@ namespace Yohash.Propulsion.Entities.Samples.Bodies3D
 
     /// <summary>The heading snaps between 0 and 90 degrees about Y every half Period.</summary>
     SnapHeading,
+
+    /// <summary>
+    /// Every half Period, the position target jumps between Center and Radius above it, and the
+    /// heading snaps between 0 and 90 degrees about Y.
+    /// </summary>
+    Lift,
   }
 }
