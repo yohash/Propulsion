@@ -14,7 +14,7 @@ using SphereCollider = Unity.Physics.SphereCollider;
 namespace Yohash.Propulsion.Entities.Samples.Bodies3D
 {
   /// <summary>
-  /// Sample: four Unity Physics bodies under gravity, each driven by Propulsion's PD controllers
+  /// Sample: five Unity Physics bodies under gravity, each driven by Propulsion's PD controllers
   /// while other pushes act on them too. It shows both ways to start a controller:
   /// <c>AtRest</c> (hold wherever the body is) and <c>WithTarget</c> (start with the targets
   /// given, e.g. already in motion).
@@ -32,6 +32,11 @@ namespace Yohash.Propulsion.Entities.Samples.Bodies3D
   ///            above the middle box, and that point's velocity), so its controller takes over
   ///            from the launch without stopping it first. Its gains are soft (0.5 Hz), so the
   ///            launch carries it in an arc before it settles above the box.
+  ///   Lifter:  far left, a box with a weak engine: MaxForce 14 N for its 9.8 N weight, and
+  ///            MaxTorque 0.3 N m. Every 4 seconds its target jumps 5 m up or down and its
+  ///            heading 90 degrees. Its stiff gains (3 Hz) ask for far more than it has, so it
+  ///            climbs and turns as hard as it can, and starts braking in time to arrive
+  ///            without overshooting.
   ///
   /// The bodies are created in code, so the scene only needs a camera and this component. They
   /// are drawn with Unity Physics' debug display (collider outlines); turn on <b>Gizmos</b> in the
@@ -92,6 +97,19 @@ namespace Yohash.Propulsion.Entities.Samples.Bodies3D
       em.AddComponentData(missile, PdPosition3D.WithTarget(new StablePdSettings(0.5f, 0.7f), start + hoverOffset, startVelocity));
       em.AddComponentData(missile, new PdPositionHistory3D());
       em.AddComponentData(missile, new SampleChase { Target = follower, Offset = hoverOffset });
+
+      // lifter: a weak engine (MaxForce 14 N for its 1 kg) and motor (MaxTorque 0.3 N m). Its
+      // target jumps 5 m every 4 seconds; with stiff gains, the caps shape how it gets there.
+      var lifterStart = new float3(-8.5f, -1f, 0f);
+      var lifter = CreateBox(em, lifterStart, quaternion.identity);
+      var lift = PdPosition3D.AtRest(new StablePdSettings(3f, 1f));
+      lift.MaxForce = 14f;
+      em.AddComponentData(lifter, lift);
+      var turn = PdRotation3D.AtRest(new StablePdSettings(4f, 1f));
+      turn.MaxTorque = 0.3f;
+      em.AddComponentData(lifter, turn);
+      AddHistories(em, lifter);
+      em.AddComponentData(lifter, new SampleTarget { Mode = SampleTargetMode.Lift, Center = lifterStart, Radius = 5f, Period = 8f });
     }
 
     private void OnDestroy()

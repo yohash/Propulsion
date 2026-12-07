@@ -31,12 +31,20 @@ namespace Yohash.Propulsion.Entities.Samples
     {
       float dt = SystemAPI.GetSingleton<PhysicsWorldSingleton>().FixedDeltaTime;
 
-      foreach (var (pattern, controller) in SystemAPI
-                 .Query<RefRO<SampleTarget>, RefRW<PdPosition2D>>()) {
+      foreach (var (pattern, controller, entity) in SystemAPI
+                 .Query<RefRO<SampleTarget>, RefRW<PdPosition2D>>()
+                 .WithEntityAccess()) {
         var p = pattern.ValueRO;
-        if (p.Mode != SampleTargetMode.Circle) { continue; }
-        float theta = 2f * math.PI * p.Time / p.Period;
-        controller.ValueRW.TargetPosition = p.Center + p.Radius * new float2(math.cos(theta), math.sin(theta));
+        if (p.Mode == SampleTargetMode.Circle) {
+          float theta = 2f * math.PI * p.Time / p.Period;
+          controller.ValueRW.TargetPosition = p.Center + p.Radius * new float2(math.cos(theta), math.sin(theta));
+        } else if (p.Mode == SampleTargetMode.Lift && Snapped(p, dt, out int phase)) {
+          controller.ValueRW.TargetPosition = p.Center + new float2(0f, phase == 0 ? 0f : p.Radius);
+          // a jump, not a move: reset the history so it isn't read as a huge velocity
+          if (SystemAPI.HasComponent<PdPositionHistory2D>(entity)) {
+            SystemAPI.GetComponentRW<PdPositionHistory2D>(entity).ValueRW.Initialized = false;
+          }
+        }
       }
 
       foreach (var (pattern, controller, entity) in SystemAPI
@@ -47,11 +55,8 @@ namespace Yohash.Propulsion.Entities.Samples
           // face the direction of travel
           float theta = 2f * math.PI * p.Time / p.Period;
           controller.ValueRW.TargetAngle = MotionMath.WrapAngle(theta + 0.5f * math.PI);
-        } else if (p.Mode == SampleTargetMode.SnapHeading) {
-          float half = 0.5f * p.Period;
-          int phase = (int)math.floor(p.Time / half) & 1;
-          int previousPhase = (int)math.floor((p.Time - dt) / half) & 1;
-          if (phase != previousPhase) {
+        } else if (p.Mode == SampleTargetMode.SnapHeading || p.Mode == SampleTargetMode.Lift) {
+          if (Snapped(p, dt, out int phase)) {
             controller.ValueRW.TargetAngle = phase == 0 ? 0f : 0.5f * math.PI;
             // a snap is a jump, not a turn: reset the history so it isn't read as a huge angular
             // velocity for one step (a kick); it keeps the current one instead
@@ -65,6 +70,15 @@ namespace Yohash.Propulsion.Entities.Samples
       foreach (var pattern in SystemAPI.Query<RefRW<SampleTarget>>()) {
         pattern.ValueRW.Time += dt;
       }
+    }
+
+    // true on the step a snapping pattern changes phase (every half Period), and which phase
+    private static bool Snapped(in SampleTarget p, float dt, out int phase)
+    {
+      float half = 0.5f * p.Period;
+      phase = (int)math.floor(p.Time / half) & 1;
+      int previousPhase = (int)math.floor((p.Time - dt) / half) & 1;
+      return phase != previousPhase;
     }
   }
 }

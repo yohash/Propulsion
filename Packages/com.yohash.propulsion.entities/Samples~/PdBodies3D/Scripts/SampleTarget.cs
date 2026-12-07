@@ -10,7 +10,7 @@ namespace Yohash.Propulsion.Entities.Samples.Bodies3D
     public float3 Center;
     public float Radius;
 
-    /// <summary>Seconds per circle, or per pair of heading snaps.</summary>
+    /// <summary>Seconds per circle, or per pair of snaps.</summary>
     public float Period;
 
     /// <summary>Physics time since the pattern started.</summary>
