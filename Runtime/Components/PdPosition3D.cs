@@ -65,8 +65,10 @@ namespace Yohash.Propulsion.Entities
     ///
     /// With a cap, the controller plans its approach so it can still stop in time, and arrives
     /// without overshooting, instead of braking too late. Everything it applies counts against
-    /// the cap, gravity compensation and <see cref="Feedforward"/> included: if the cap can't carry what they need,
-    /// the body falls short, e.g. a hovering body whose cap is less than its weight sinks.
+    /// the cap, gravity compensation and <see cref="Feedforward"/> included. Those are kept in
+    /// full while they fit, and the feedback gets what's left, so a hovering body keeps its lift
+    /// while it moves sideways. If the cap can't carry them, the body falls short, e.g. a
+    /// hovering body whose cap is less than its weight sinks.
     /// Errors small enough to need less than the cap get exactly the tuned response.
     /// </summary>
     public float MaxForce;

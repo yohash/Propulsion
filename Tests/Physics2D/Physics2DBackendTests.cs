@@ -523,6 +523,27 @@ namespace Yohash.Propulsion.Entities.Tests.Physics2D
     }
 
     [Test]
+    public void ACappedSidewaysMoveKeepsItsLift()
+    {
+      // the cap scales back the feedback, never the gravity compensation: a hovering ball moved
+      // 5 m sideways by a 1.4 x weight engine holds its altitude
+      var start = new float2(0f, 5f);
+      var ball = test.CreateBall(start, gravityScale: 1f);
+      float gravity = -test.Physics.GetWorld(0).gravity.y;
+      var controller = PdPosition2D.WithTarget(new StablePdSettings(3f, 1f), start + new float2(5f, 0f), float2.zero, compensateGravity: true);
+      controller.MaxForce = 1.4f * BallMass * gravity;
+      test.EntityManager.AddComponentData(ball, controller);
+
+      float lowest = start.y;
+      for (int k = 0; k < 300; k++) {
+        test.Step();
+        lowest = math.min(lowest, test.CenterOfMass(ball).y);
+      }
+      Assert.Greater(lowest, start.y - 1e-2f, "no sinking during the move");
+      Assert.Less(math.length(test.CenterOfMass(ball) - controller.TargetPosition), 1e-2f);
+    }
+
+    [Test]
     public void AnEngineThatCantCarryTheWeightSinksAtTheShortfall()
     {
       // MaxForce is 80% of the ball's weight: it pushes up with all of it, and sinks at 0.2 g
