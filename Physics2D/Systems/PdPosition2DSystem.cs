@@ -14,7 +14,8 @@ namespace Yohash.Propulsion.Entities.Physics2D
   ///      and sub-step count from the live physics world;
   ///   2. ask <see cref="PdControl2D"/> for the acceleration (the gains are solved for that
   ///      timestep and sub-step count, and cached);
-  ///   3. <c>ApplyForceToCenter(mass x acceleration)</c>.
+  ///   3. <c>ApplyForceToCenter(mass x acceleration)</c>, within the controller's
+  ///      <see cref="PdPosition2D.MaxForce"/>, if it has one.
   ///
   /// The force is <b>added</b> to Box2D's force accumulator, which the world clears after each
   /// step. Nothing on the body is ever overwritten, so the controller combines with every other
@@ -61,24 +62,32 @@ namespace Yohash.Propulsion.Entities.Physics2D
         var body = bodyComponent.ValueRO.Body;
         float2 gravity = EcsPhysics2DState.Gravity(world, body);
 
-        float2 acceleration = PdControl2D.Acceleration(
-          ref controller.ValueRW,
-          EcsPhysics2DState.CenterOfMass(body),
-          EcsPhysics2DState.LinearVelocity(body),
-          gravity,
-          dt,
-          EcsPhysics2DState.SubSteps(world)
-        );
+        float2 position = EcsPhysics2DState.CenterOfMass(body);
+        float2 velocity = EcsPhysics2DState.LinearVelocity(body);
+        int subSteps = EcsPhysics2DState.SubSteps(world);
 
         // not the raw output: with CompensateGravity it includes -gravity even for a body at
         // rest on its target. Feedback covers bodies resting on the ground; net covers
-        // compensated bodies hovering, and uncompensated ones hanging at their sag.
+        // compensated bodies hovering, and uncompensated ones hanging at their sag. Both are
+        // judged without MaxForce, so a weak engine resting on the ground on its target, which
+        // can't lift its weight, doesn't wake every step.
         if (!body.awake) {
-          float2 feedback = acceleration - PdControl2D.Feedforward(controller.ValueRO, gravity);
-          float2 net = acceleration + gravity;
+          float2 unlimited = PdControl2D.Acceleration(ref controller.ValueRW, position, velocity, gravity, dt, subSteps);
+          float2 feedback = unlimited - PdControl2D.Feedforward(controller.ValueRO, gravity);
+          float2 net = unlimited + gravity;
           const float threshold2 = SleepingAccelerationThreshold * SleepingAccelerationThreshold;
           if (math.lengthsq(feedback) < threshold2 || math.lengthsq(net) < threshold2) { continue; }
         }
+
+        float2 acceleration = PdControl2D.Acceleration(
+          ref controller.ValueRW,
+          position,
+          velocity,
+          gravity,
+          dt,
+          subSteps,
+          body.mass
+        );
         body.ApplyForceToCenter(body.mass * acceleration);
       }
     }
