@@ -36,15 +36,48 @@ namespace Yohash.Propulsion.Entities
       int subSteps
     )
     {
+      return Acceleration(ref controller, position, velocity, gravity, dt, subSteps, 0f);
+    }
+
+    /// <summary>
+    /// As <see cref="Acceleration(ref PdPosition2D, float2, float2, float2, float, int)"/>, limited
+    /// to the controller's <c>MaxForce</c> for a body of <paramref name="mass"/> (kg): the approach
+    /// speed is limited so the body can still stop in time, and the output, feedforward included,
+    /// is scaled down to MaxForce / mass. See <see cref="PdLimits"/>. Unlimited when MaxForce or
+    /// the mass is 0.
+    /// </summary>
+    public static float2 Acceleration(
+      ref PdPosition2D controller,
+      float2 position,
+      float2 velocity,
+      float2 gravity,
+      float dt,
+      int subSteps,
+      float mass
+    )
+    {
       var gains = controller.Cache.Resolve(controller.Settings, dt, subSteps);
-      return StablePd.Acceleration(
+      float2 feedforward = Feedforward(controller, gravity);
+      float2 acceleration = StablePd.Acceleration(
         gains,
         position,
         velocity,
         controller.TargetPosition,
         controller.TargetVelocity,
-        Feedforward(controller, gravity)
+        feedforward
       );
+      if (!(controller.MaxForce > 0f) || !(mass > 0f)) { return acceleration; }
+
+      float maxAcceleration = controller.MaxForce / mass;
+      acceleration = PdLimits.LimitApproach(
+        acceleration,
+        gains,
+        position - controller.TargetPosition,
+        velocity - controller.TargetVelocity,
+        feedforward,
+        maxAcceleration - math.length(feedforward)
+      );
+      return PdLimits.ClampMagnitude(acceleration, maxAcceleration);
     }
 
     /// <summary>
@@ -64,8 +97,27 @@ namespace Yohash.Propulsion.Entities
       int subSteps
     )
     {
+      return AngularAcceleration(ref controller, angle, angularVelocity, dt, subSteps, 0f);
+    }
+
+    /// <summary>
+    /// As <see cref="AngularAcceleration(ref PdRotation2D, float, float, float, int)"/>, limited
+    /// to the controller's <c>MaxTorque</c> for a body of rotational <paramref name="inertia"/>
+    /// (kg m^2): the turning speed is limited so the body can still stop in time, and the output,
+    /// feedforward included, is clamped to MaxTorque / inertia. See <see cref="PdLimits"/>.
+    /// Unlimited when MaxTorque or the inertia is 0.
+    /// </summary>
+    public static float AngularAcceleration(
+      ref PdRotation2D controller,
+      float angle,
+      float angularVelocity,
+      float dt,
+      int subSteps,
+      float inertia
+    )
+    {
       var gains = controller.Cache.Resolve(controller.Settings, dt, subSteps);
-      return StablePd.AngularAcceleration(
+      float acceleration = StablePd.AngularAcceleration(
         gains,
         angle,
         angularVelocity,
@@ -73,6 +125,18 @@ namespace Yohash.Propulsion.Entities
         controller.TargetAngularVelocity,
         controller.Feedforward
       );
+      if (!(controller.MaxTorque > 0f) || !(inertia > 0f)) { return acceleration; }
+
+      float maxAcceleration = controller.MaxTorque / inertia;
+      acceleration = PdLimits.LimitApproach(
+        acceleration,
+        gains,
+        MotionMath.WrapAngle(angle - controller.TargetAngle),
+        angularVelocity - controller.TargetAngularVelocity,
+        controller.Feedforward,
+        maxAcceleration - math.abs(controller.Feedforward)
+      );
+      return math.clamp(acceleration, -maxAcceleration, maxAcceleration);
     }
 
     /// <summary>

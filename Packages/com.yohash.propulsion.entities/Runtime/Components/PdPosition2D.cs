@@ -59,6 +59,18 @@ namespace Yohash.Propulsion.Entities
     public bool CompensateGravity;
 
     /// <summary>
+    /// The most force (N) the controller may apply: the body's engine, thruster or motor
+    /// strength. 0 (the default) is unlimited.
+    ///
+    /// With a cap, the controller plans its approach so it can still stop in time, and arrives
+    /// without overshooting, instead of braking too late. Everything it applies counts against
+    /// the cap, gravity compensation and <see cref="Feedforward"/> included: if the cap can't carry what they need,
+    /// the body falls short, e.g. a hovering body whose cap is less than its weight sinks.
+    /// Errors small enough to need less than the cap get exactly the tuned response.
+    /// </summary>
+    public float MaxForce;
+
+    /// <summary>
     /// False (the default): on the controller's next step, the backend sets the target from the
     /// body itself (TargetPosition = its centre of mass, TargetVelocity = 0), resets any
     /// <see cref="PdPositionHistory2D"/>, and sets this to true. The body starts at rest, holding
