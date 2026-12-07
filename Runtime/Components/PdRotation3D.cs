@@ -51,6 +51,15 @@ namespace Yohash.Propulsion.Entities
     public float3 Feedforward;
 
     /// <summary>
+    /// The most torque (N m) the controller may apply. 0 (the default) is unlimited.
+    ///
+    /// With a cap, the controller plans its turn so it can still stop in time, and arrives
+    /// without overshooting. <see cref="Feedforward"/> counts against the cap. Errors small
+    /// enough to need less than the cap get exactly the tuned response.
+    /// </summary>
+    public float MaxTorque;
+
+    /// <summary>
     /// False (the default): on the controller's next step, the backend sets the target from the
     /// body itself (TargetRotation = its orientation, TargetAngularVelocity = 0), resets any
     /// <see cref="PdRotationHistory3D"/>, and sets this to true. The body starts at rest.
