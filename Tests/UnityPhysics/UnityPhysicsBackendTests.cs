@@ -354,5 +354,101 @@ namespace Yohash.Propulsion.Entities.Tests.UnityPhysics
       for (int k = 0; k < 300; k++) { test.Step(); }
       Assert.Less(math.length(test.CenterOfMass(ball) - there), 1e-3f);
     }
+
+    // ******************************************************************
+    //    FORCE AND TORQUE LIMITS
+    // ******************************************************************
+
+    [Test]
+    public void ACappedStepStaysWithinTheCapAndDoesNotOvershoot()
+    {
+      const float maxForce = 5f;   // 1 kg: 5 m/s^2
+      var ball = test.CreateSphere(float3.zero, gravityFactor: 0f);
+      var controller = PdPosition3D.WithTarget(new StablePdSettings(3f, 1f), new float3(10f, 0f, 0f), float3.zero);
+      controller.MaxForce = maxForce;
+      test.EntityManager.AddComponentData(ball, controller);
+
+      float3 previous = float3.zero;
+      float peak = 0f, furthest = 0f;
+      for (int k = 0; k < 600; k++) {
+        test.Step();
+        float3 velocity = test.Velocity(ball).Linear;
+        peak = math.max(peak, math.length(velocity - previous) / Dt);
+        furthest = math.max(furthest, test.CenterOfMass(ball).x);
+        previous = velocity;
+      }
+      Assert.LessOrEqual(peak, maxForce * 1.01f, "never more than MaxForce");
+      Assert.Less(furthest, 10.2f, "no overshoot past 2%");
+      Assert.AreEqual(10f, test.CenterOfMass(ball).x, 1e-2f);
+    }
+
+    [TestCase(1)]
+    [TestCase(2)]
+    public void AnEngineThatCantCarryTheWeightSinksAtTheShortfall(int substepCount)
+    {
+      // MaxForce is 80% of the 1 kg ball's weight: it pushes up with all of it, and sinks at 0.2 g
+      test.SetPhysicsStep(PhysicsStep.Default.Gravity, substepCount);
+      var start = new float3(0f, 5f, 0f);
+      var ball = test.CreateSphere(start);
+      var controller = PdPosition3D.WithTarget(new StablePdSettings(2f, 1f), start, float3.zero, compensateGravity: true);
+      controller.MaxForce = 0.8f * 9.81f;
+      test.EntityManager.AddComponentData(ball, controller);
+
+      for (int k = 0; k < 10; k++) { test.Step(); }
+      float before = test.Velocity(ball).Linear.y;
+      for (int k = 0; k < 60; k++) { test.Step(); }
+      float after = test.Velocity(ball).Linear.y;
+      Assert.AreEqual(-0.2f * 9.81f * 60f * Dt, after - before, 0.01f * 9.81f);
+    }
+
+    [Test]
+    public void APushStrongerThanTheCapOverpowersIt()
+    {
+      // a 2 N push against a 1 N engine: the 1 kg ball is pushed away at 1 m/s^2
+      var ball = test.CreateSphere(float3.zero, gravityFactor: 0f);
+      var controller = PdPosition3D.WithTarget(new StablePdSettings(2f, 1f), float3.zero, float3.zero);
+      controller.MaxForce = 1f;
+      test.EntityManager.AddComponentData(ball, controller);
+      test.EntityManager.AddComponentData(ball, new TestPush { Force = new float3(2f, 0f, 0f) });
+
+      for (int k = 0; k < 120; k++) { test.Step(); }
+      float before = test.Velocity(ball).Linear.x;
+      for (int k = 0; k < 60; k++) { test.Step(); }
+      float after = test.Velocity(ball).Linear.x;
+      Assert.AreEqual(60f * Dt, after - before, 0.02f * 60f * Dt);
+    }
+
+    [Test]
+    public void ACappedTurnStaysWithinTheTorqueAndDoesNotOvershoot()
+    {
+      // a 1 x 2 x 3 box with tilted principal axes, turned 2.5 rad about a skew axis
+      const float maxTorque = 0.5f;
+      var tilt = quaternion.AxisAngle(math.normalize(new float3(1f, 0f, 1f)), 0.6f);
+      var box = test.CreateBox(float3.zero, new float3(1f, 2f, 3f), quaternion.identity, tilt);
+      var target = quaternion.AxisAngle(math.normalize(new float3(1f, 1f, 0f)), 2.5f);
+      var controller = PdRotation3D.WithTarget(new StablePdSettings(3f, 1f), target);
+      controller.MaxTorque = maxTorque;
+      test.EntityManager.AddComponentData(box, controller);
+
+      // Unity Physics keeps angular velocity in the inertia frame and adds no gyroscopic terms,
+      // so its change each step is exactly the angular impulse over the principal inertia
+      float3 inertia = 1f / test.Mass(box).InverseInertia;
+      float3 startError = MotionMath.ToRotationVector(math.inverse(target));
+      float3 previous = float3.zero;
+      float peak = 0f, leastProgress = 1f;
+      for (int k = 0; k < 600; k++) {
+        test.Step();
+        float3 angular = test.Velocity(box).Angular;
+        peak = math.max(peak, math.length(inertia * (angular - previous)) / Dt);
+        previous = angular;
+        float3 error = MotionMath.ToRotationVector(math.mul(test.Transform(box).Rotation, math.inverse(target)));
+        // the fraction of the turn left: negative is past the target
+        leastProgress = math.min(leastProgress, math.dot(error, startError) / math.lengthsq(startError));
+      }
+      Assert.LessOrEqual(peak, maxTorque * 1.01f, "never more than MaxTorque");
+      Assert.Greater(leastProgress, -0.02f, "no overshoot past 2%");
+      float3 finalError = MotionMath.ToRotationVector(math.mul(test.Transform(box).Rotation, math.inverse(target)));
+      Assert.Less(math.length(finalError), 1e-3f);
+    }
   }
 }
