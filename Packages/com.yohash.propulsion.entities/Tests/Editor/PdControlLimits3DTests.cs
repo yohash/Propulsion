@@ -124,6 +124,37 @@ namespace Yohash.Propulsion.Entities.Tests
     }
 
     [Test]
+    public void ATurnOffThePrincipalAxesBrakesInTime()
+    {
+      // Braking about an axis n that isn't principal takes a torque of |I n|, more than the
+      // n.I.n "inertia about n". Planned with n.I.n, these turns overshot by up to 35%.
+      const float maxTorque = 0.5f;
+      var random = new Random(12345);
+      foreach (var inertia in new[] { new float3(1f, 4f, 9f), new float3(0.2f, 1f, 5f), new float3(1f, 1f, 25f) }) {
+        for (int i = 0; i < 12; i++) {
+          float3 axis = random.NextFloat3Direction();
+          var target = quaternion.AxisAngle(axis, 2.5f);
+          var pd = PdRotation3D.WithTarget(new StablePdSettings(4f, 1f), target, float3.zero);
+          pd.MaxTorque = maxTorque;
+          quaternion q = quaternion.identity;
+          float3 w = float3.zero;
+          float3 startError = MotionMath.ToRotationVector(math.inverse(target));
+          float leastProgress = 1f;
+          for (int k = 0; k < 1800; k++) {
+            float3 a = PdControl3D.AngularAcceleration(ref pd, q, w, Dt, 1, quaternion.identity, inertia);
+            Assert.LessOrEqual(math.length(MotionMath.AngularAccelerationToTorque(a, q, quaternion.identity, inertia)), maxTorque * 1.0001f);
+            SingleStepIntegrator3D.Step(ref q, ref w, a, Dt);
+            float3 error = MotionMath.ToRotationVector(math.mul(q, math.inverse(target)));
+            leastProgress = math.min(leastProgress, math.dot(error, startError) / math.lengthsq(startError));
+          }
+          string label = $"inertia {inertia}, axis {axis}";
+          Assert.Greater(leastProgress, -0.02f, label + ": overshot");
+          Assert.Less(math.length(MotionMath.ToRotationVector(math.mul(q, math.inverse(target)))), 1e-3f, label);
+        }
+      }
+    }
+
+    [Test]
     public void ALockedAxisTakesNoPartInTheLimit()
     {
       // the error is about the locked x axis only: nothing to limit, and no NaNs
