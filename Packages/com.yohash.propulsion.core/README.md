@@ -5,6 +5,7 @@ The Burst-compatible math core of the Propulsion Toolkit: physically exact contr
 | Type | Use it for |
 |---|---|
 | `StablePd`, `StablePdSettings`, `StablePdGains` | Matching a target position / velocity (1, 2 or 3 axes) or rotation / angular velocity (1 axis or quaternion). Parameterized physically (frequency in Hz, damping ratio), solved exactly for the physics engine's integrator, including engines that sub-step, and unconditionally stable. |
+| `PdLimits` | Capping a `StablePd` output at a maximum force or torque without the overshoot a plain clamp causes: it plans the approach so the capped output can still brake, and keeps the feedforward (e.g. gravity compensation) in full when scaling back. |
 | `Pid`, `PidSettings`, `PidState` | A bounded throttle with an integral term, for actuators with limited strength or unknown persistent disturbances. Hand tuned. |
 | `MotionMath` | Angle wrapping, quaternion ↔ rotation vector, angular velocity from successive rotations, angular acceleration → torque with an inertia tensor. |
 
@@ -91,6 +92,33 @@ Pass `-gravity` to cancel gravity exactly (without it, the body settles `g / K` 
 
 There are no exceptions. `StablePd.Gains` returns zero gains (`IsValid == false`) for `dt <= 0` or `subSteps < 1`, and zero gains apply no feedback: the functions return only their feedforward term.
 
+## PdLimits
+
+Caps a `StablePd` output at what the actuator can deliver: a maximum force or torque, passed as the acceleration it gives the body. Use it in two steps, after `StablePd`:
+
+```csharp
+float3 feedforward = -gravity;
+float3 acceleration = StablePd.Acceleration(gains, position, velocity, targetPosition, targetVelocity, feedforward);
+
+float maxAcceleration = maxForce / mass;
+// 1. plan the approach: no faster than the capped acceleration can still stop from
+acceleration = PdLimits.LimitApproach(acceleration, gains, position - targetPosition, velocity - targetVelocity,
+                                      feedforward, maxAcceleration - math.length(feedforward));
+// 2. cap: the feedback is scaled back first, so the feedforward is kept in full
+acceleration = PdLimits.Clamp(acceleration, feedforward, maxAcceleration);
+float3 force = mass * acceleration;
+```
+
+- **Why two steps.** Clamping alone makes a stiff controller brake too late: a 10 m step, critically damped at 2 to 6 Hz with caps of 2 and 10 m/s², overshoots by 50 to 90%. `LimitApproach` rewrites the PD law as a velocity command, `a = ff + D(v_cmd − ė)` with `v_cmd = −(K/D)e`, and limits the commanded speed to `√(2 · BrakingMargin · a_brake · |e|)`, with `BrakingMargin` = 0.8. A critically damped controller then overshoots by under 2% (1 to 6 Hz, caps of 2 to 50 m/s²), and an underdamped one (damping 0.3 to 0.7) never by more than it would uncapped.
+- **You pass the braking budget** (`a_brake`, the last argument). `maxAcceleration − |feedforward|` is what the cap leaves in the worst direction, so it is safe whichever way the body brakes. It is what Propulsion Entities passes.
+- **Below the cap, nothing changes.** Both functions return the controller's own output when their limit isn't reached, so the tuned frequency and damping are exact there.
+- **The feedforward is kept.** `Clamp` shortens only the feedback, so a hovering body moving sideways keeps all its lift. Only a feedforward larger than the cap is itself scaled down, with no feedback: a body whose cap can't carry its weight sinks at exactly the shortfall. `FeedbackScale` gives the scale factor on its own, e.g. to cap torques; `ClampMagnitude` is a plain length clamp.
+- **`float`, `float2` and `float3`** overloads, for single-axis angles, 2D and 3D.
+- **Damping 0:** the approach limit needs a damper, so it returns the output unchanged and only the cap applies.
+- **3D rotation** needs two more steps, since the cap is on torque. Plan the approach with the torque it takes to decelerate about the turn axis `n`, `maxTorque / |I·n|` (more than the inertia about `n` when `n` isn't a principal axis), and cap with `FeedbackScale` on the feedforward and feedback turned into torques with `MotionMath.AngularAccelerationToTorque`. Propulsion Entities' `PdControl3D.AngularAcceleration` does exactly this.
+
+**In depth:** [How the force and torque limits work](../com.yohash.propulsion.entities/Documentation~/force-and-torque-limits.md), in Propulsion Entities, walks through each step with diagrams, and has a ledger of every approximation the capped controller makes, what the best case would be, and what each one costs.
+
 ## Pid
 
 A classic PID with output clamping and anti-windup, adapted from [vazgriz](https://vazgriz.com/621/pid-controllers/). The tuning (`PidSettings`) and the memory between steps (`PidState`, one per controlled axis) are separate structs, so the state can live wherever your data does, such as an ECS component:
@@ -109,7 +137,7 @@ pidState.Reset();                                                               
 
 ## Tests
 
-The package's EditMode tests drive the controllers with the integrator the engines use, including sub-stepping, to check pole placement, stability, convergence, tracking, gravity feedforward, angle wrapping, inertia handling and PID anti-windup. A separate test assembly, which compiles only when `com.unity.burst` is installed, runs every public function in a Burst-compiled job. It checks that the job really was Burst-compiled, and that its results match managed code.
+The package's EditMode tests drive the controllers with the integrator the engines use, including sub-stepping, to check pole placement, stability, convergence, tracking, gravity feedforward, angle wrapping, inertia handling, the force limits (the cap keeping the feedforward, and the approach limit) and PID anti-windup. A separate test assembly, which compiles only when `com.unity.burst` is installed, runs every public function in a Burst-compiled job. It checks that the job really was Burst-compiled, and that its results match managed code.
 
 To run them from the package, add it to your project's `testables` in `Packages/manifest.json`:
 

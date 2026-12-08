@@ -5,6 +5,17 @@ All notable changes to this package will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `PdLimits`, moved from Propulsion Entities (where it shipped in 0.3.0), unchanged apart from its namespace: caps a `StablePd` output at a maximum force or torque without the overshoot a plain clamp causes.
+  - `LimitApproach` limits the approach speed to what the capped acceleration can still stop from (`ApproachSpeedLimit`, with `BrakingMargin` = 0.8).
+  - `Clamp` caps the output, scaling back the feedback first so the feedforward (e.g. gravity compensation) is kept in full; `FeedbackScale` gives the scale factor on its own, e.g. for torques; `ClampMagnitude` is a plain length clamp.
+  - `float`, `float2` and `float3` overloads. Burst-compatible, no exceptions.
+- Its EditMode tests, also moved from Propulsion Entities, and all ten functions in the Burst test job.
+- The README's **PdLimits** section: usage, what the cap guarantees, and how to cap 3D torque.
+
 ## [0.1.0] - 2026-11-25
 
 The first release: the Propulsion Toolkit's controllers as a Burst-compatible core over Unity.Mathematics, with no dependency on UnityEngine physics, Entities or any physics package.
