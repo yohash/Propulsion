@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 400" role="img" width="560" height="400"><style>text{font-family:Georgia,'Times New Roman',serif;font-size:14px;fill:#10131a;paint-order:stroke;stroke:#ffffff;stroke-width:4px;stroke-linejoin:round}</style><rect width="100%" height="100%" fill="#ffffff"/><circle cx="232.2622950819672" cy="202.98360655737707" r="167.08196721311475" fill="#f4f5f7" stroke="#d9dce2" stroke-width="1.5"></circle>
+  <text x="105.75737704918032" y="341.42295081967217" fill="#5b6170" style="fill:#5b6170">cap 14 m/s²</text>
+  <circle cx="232.2622950819672" cy="202.98360655737707" r="3" fill="#10131a"></circle>
+  <line x1="232.2622950819672" y1="85.90688524590165" x2="495.98032786885244" y2="85.90688524590165" stroke="#5b6170" stroke-width="1.5" stroke-dasharray="5 4"></line><polygon points="501.98032786885244,85.90688524590165 493.6907789228265,89.4116503266795 493.6907789228265,82.40212016512379" fill="#5b6170"></polygon>
+  <text x="406.5049180327869" y="75.90688524590165" fill="#5b6170" style="fill:#5b6170">feedback 218 →</text>
+  <line x1="232.2622950819672" y1="202.98360655737707" x2="232.2622950819672" y2="91.90688524590165" stroke="#10131a" stroke-width="2.5"></line><polygon points="232.2622950819672,85.90688524590165 235.76706016274505,94.19643419192761 228.75753000118937,94.19643419192761" fill="#10131a"></polygon>
+  <text x="224.2622950819672" y="143.31147540983608" text-anchor="end">lift 9.81</text>
+  <line x1="232.2622950819672" y1="202.98360655737707" x2="393.1814140873003" y2="195.74224620213707" stroke="#c1121f" stroke-width="2.5"></line><polygon points="399.1753482981645,195.47251916264818 391.05173477968515,199.34639363175262 390.7366248099044,192.34394985884703" fill="#c1121f"></polygon>
+  <text x="399.1753482981645" y="217.47251916264818" text-anchor="middle" fill="#c1121f" style="fill:#c1121f">before: lift 0.63</text>
+  <line x1="232.2622950819672" y1="85.90688524590165" x2="351.46558821919336" y2="85.90688524590165" stroke="#0b4f8a" stroke-width="5" stroke-linecap="round" opacity=".45"></line>
+  <line x1="232.2622950819672" y1="202.98360655737707" x2="347.1849362089672" y2="90.11117096018737" stroke="#0b4f8a" stroke-width="2.5"></line><polygon points="351.46558821919336,85.90688524590165 348.007314786088,94.21593722924352 343.09563686574074,89.21504399977616" fill="#0b4f8a"></polygon>
+  <text x="357.46558821919336" y="109.90688524590165" fill="#0b4f8a" style="fill:#0b4f8a">after: lift 9.81</text>
+  <text x="357.46558821919336" y="127.90688524590165" fill="#0b4f8a" style="fill:#0b4f8a">sideways 9.99</text></svg>
