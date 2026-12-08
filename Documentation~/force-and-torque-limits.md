@@ -143,5 +143,5 @@ The tests are `PdLimitsTests` in Propulsion Core's `Tests/Editor`, `PdControlLim
 
 ## Possible improvements
 
-- **A direction-aware braking budget.** Using `a_brake(u)` above, with `u` the braking direction, costs one square root per body. In the offline model it makes sideways moves and climbs about 27% faster, with overshoot of 0.3% or less.
+- **A direction-aware braking budget.** Using `a_brake(u)` above, with `u` the braking direction, makes sideways moves and climbs from rest about 25–30% faster in an offline model, with overshoot under 0.15%. Used as it is, though, it isn't safe: when the body moves across the approach line, or the controller corrects across it, the brake doesn't push along `u`, and the model overshoots by up to 100%. [Issue #12](https://github.com/yohash/Propulsion/issues/12) has the data and a version that falls back to today's budget in those cases.
 - **Limits in the MonoBehaviour package.** `PdLimits` is in Propulsion Core, but `com.yohash.propulsion` doesn't build on the core yet, so its controllers have no limits.
