@@ -89,8 +89,8 @@ How it works: each controller has a `TargetInitialized` flag. **At rest is the d
 
 | Component | What it does |
 |---|---|
-| `PdPosition2D` | Drives the body's **centre of mass** towards `TargetPosition`, with a force. Has `Settings` (frequency in Hz, damping ratio), `TargetVelocity`, `Feedforward` (an extra known acceleration), `CompensateGravity` and `TargetInitialized`. Create it with `AtRest` or `WithTarget`. |
-| `PdRotation2D` | Turns the body towards `TargetAngle` (radians), the short way round, with a torque. Has `Settings`, `TargetAngularVelocity` (rad/s), `Feedforward` and `TargetInitialized`. Create it with `AtRest` or `WithTarget`. |
+| `PdPosition2D` | Drives the body's **centre of mass** towards `TargetPosition`, with a force. Has `Settings` (frequency in Hz, damping ratio), `TargetVelocity`, `Feedforward` (an extra known acceleration), `CompensateGravity`, `MaxForce` and `TargetInitialized`. Create it with `AtRest` or `WithTarget`. |
+| `PdRotation2D` | Turns the body towards `TargetAngle` (radians), the short way round, with a torque. Has `Settings`, `TargetAngularVelocity` (rad/s), `Feedforward`, `MaxTorque` and `TargetInitialized`. Create it with `AtRest` or `WithTarget`. |
 | `PdPositionHistory2D` | **Opt-in.** Derives `PdPosition2D.TargetVelocity` every step from how far the target moved. See [Target velocity](#target-velocity-supplied-or-derived). |
 | `PdRotationHistory2D` | **Opt-in.** The same for `PdRotation2D.TargetAngularVelocity`, wrap-safe. |
 | `PdPosition3D`, `PdRotation3D` | The 3D controllers: a `float3` target position, and a world-space `quaternion` target orientation with a world-space angular velocity (rad/s). The rotation turns the shortest way, using the body's own inertia, whatever its shape. Same fields, helpers and initial conditions as 2D. |
@@ -147,6 +147,24 @@ using the physics engine's own `dt`. You then only ever write the target positio
 
 Only gravity is cancelled. Every other force still acts on the body, which is what lets a controlled body be pushed around. A body resting on the ground with a target above it lifts off and hovers there.
 
+## Force and torque limits
+
+By default a controller applies whatever force it needs. Set `MaxForce` (N) or `MaxTorque` (N m) to give it the strength of a real engine or motor instead; 0 is unlimited. In authoring, they're **Max Force** and **Max Torque**.
+
+```csharp
+var lifter = PdPosition2D.AtRest(settings);
+lifter.MaxForce = 14f;   // a 1 kg body: 1.4x its weight
+```
+
+The cap is part of the control law, not a clamp on its output:
+
+- **It plans its approach.** Clamping a stiff controller's output makes it brake too late: a 10 m step, critically damped at 2 to 6 Hz with caps of 2 and 10 m/s², overshoots by 50 to 90%. Instead, the speed it approaches its target at is limited to what the capped force can still stop from, over the remaining distance (with a 20% margin). On a 10 m step at 1 to 6 Hz with caps of 2 to 50 m/s², a critically damped controller then overshoots by under 2%, and an underdamped one (damping 0.3 to 0.7) never by more than it would uncapped.
+- **Below the cap, nothing changes.** Errors small enough to need less than the cap get exactly the tuned frequency and damping.
+- **Everything counts against it,** gravity compensation and `Feedforward` included. When the output is over the cap, the feedback is scaled back first: the feedforward is kept in full while it fits, so a hovering body moving sideways keeps all its lift and holds its altitude. Only a feedforward larger than the cap is itself scaled down. So a body whose engine can't carry its weight pushes up with all it has and sinks at the shortfall, and one that catches extra weight (or a harder push than its cap) is overpowered and drifts, then recovers if it can.
+- **3D torque** is capped on the torque the body's own inertia turns the output into, and the approach plans with the torque it takes to decelerate about the axis the body is turning on (`|I·n|`, which is more than the inertia about that axis when it isn't a principal axis). Locked axes play no part.
+- **In code,** the backends call the `PdControl2D` / `PdControl3D` overloads that take the body's mass (and inertia); the overloads without them are unlimited. `PdLimits` holds the maths.
+- **Entities only, for now.** Propulsion Core's `StablePd` and the MonoBehaviour package have no limits yet.
+
 ## Units and conventions
 
 - World space, metres, seconds, **radians** and radians per second. Unity's 2D physics reports angular velocity in degrees per second; the backend converts it, so everything on these components is radians.
@@ -159,7 +177,7 @@ Only gravity is cancelled. Every other force still acts on the body, which is wh
 - **Timestep:** `PhysicsWorldSingleton.FixedDeltaTime`, the `dt` ECSPhysics2D simulates its worlds with. It can differ from the fixed-step group's `Time.DeltaTime`.
 - **Sub-steps:** read per body from the live physics world it belongs to, so several worlds with different sub-step counts are handled.
 - **Schedule:** `Propulsion2DSystemGroup` is in `FixedStepSimulationSystemGroup`, after `BuildPhysicsWorldSystem`, `ShapeCreationSystem` and `CompoundShapeBuilderSystem`, and before `PhysicsSimulationSystem`. It runs `PdTargetVelocity2DSystem`, then `PdTargetInitialization2DSystem` (controllers starting at rest take their targets from the body), then `PdPosition2DSystem` and `PdRotation2DSystem`. Initialisation comes after derivation so that, with a system writing the target every step, the jump from the body's pose to the written target is never read as a velocity.
-- **Sleeping bodies** stay asleep while either the controller's feedback (its response to position and velocity error) or the net acceleration they'd feel (its output plus gravity) is negligible. So a body at rest on its target stays asleep whether it's hovering with gravity compensated, resting on the ground without it, or hanging at its sag. Moving its target wakes it.
+- **Sleeping bodies** stay asleep while either the controller's feedback (its response to position and velocity error) or the net acceleration they'd feel (its output plus gravity) is negligible. So a body at rest on its target stays asleep whether it's hovering with gravity compensated, resting on the ground without it, or hanging at its sag. Moving its target wakes it. This is judged without `MaxForce`, so a body whose engine can't lift it, resting on its target, isn't woken every step.
 - The systems run on the main thread, as ECSPhysics2D's own force systems do.
 
 ## Unity Physics backend details
@@ -173,16 +191,17 @@ Only gravity is cancelled. Every other force still acts on the body, which is wh
 
 ## Sample
 
-**PD bodies 2D (ECSPhysics2D):** import it from the package's **Samples** tab. Four bodies under gravity, started both ways:
+**PD bodies 2D (ECSPhysics2D):** import it from the package's **Samples** tab. Five bodies under gravity, started both ways:
 
 - a box starts `AtRest`, holds its pose and is kicked off-centre every 3 seconds;
 - a box is launched along a circle and starts `WithTarget` with the same motion, so it's on its target from the first frame, then follows it with derived target velocities;
 - a box starts `AtRest`, holds against a constant wind force and snaps its heading;
 - a missile is launched at 9.2 m/s and starts `WithTarget`, so its controller takes over from the launch without stopping it. Its soft gains let the launch carry it up in an arc (peaking around 12 m/s) before it hovers 1.2 m above the circling box. That's close enough to clip the box on the way up and about once a lap after that; each hit knocks it spinning, and it has to fight its way back. A rotation controller keeps it facing the point it's chasing.
+- a **lifter**, far left, with a weak engine and motor (`MaxForce` 14 N for its 1 kg, `MaxTorque` 0.3 N m). Every 4 seconds its target jumps 5 m and its heading 90 degrees; its stiff gains ask for far more than it has, so it climbs and turns as hard as it can, and brakes in time to arrive without overshooting.
 
 Open `PdBodies2D.unity`, enable **ECS Physics 2D > Debug Draw Enabled**, and press Play.
 
-**PD bodies 3D (Unity Physics):** the same four bodies in 3D: a box kicked off-centre, a box launched around a horizontal circle, a box holding against a steady wind while snapping its heading, and a missile launched in motion that chases the point above the circling box. The bodies are drawn with Unity Physics' debug display (collider outlines), so no render pipeline or Entities Graphics is needed. Open `PdBodies3D.unity`, turn on **Gizmos** in the Game view, and press Play. (The debug display only draws bodies with a `LocalToWorld`. Baked bodies have one; the sample's bodies are created in code, so it adds it. Do the same for bodies you create in code and want to see.)
+**PD bodies 3D (Unity Physics):** the same five bodies in 3D: a box kicked off-centre, a box launched around a horizontal circle, a box holding against a steady wind while snapping its heading, a missile launched in motion that chases the point above the circling box, and the capped lifter. The bodies are drawn with Unity Physics' debug display (collider outlines), so no render pipeline or Entities Graphics is needed. Open `PdBodies3D.unity`, turn on **Gizmos** in the Game view, and press Play. (The debug display only draws bodies with a `LocalToWorld`. Baked bodies have one; the sample's bodies are created in code, so it adds it. Do the same for bodies you create in code and want to see.)
 
 ## Tests
 
@@ -190,20 +209,17 @@ Open `PdBodies2D.unity`, enable **ECS Physics 2D > Debug Draw Enabled**, and pre
   - the gains cache;
   - the control functions under Box2D's sub-stepped integrator (exact poles, gravity, offsets under other forces, the angle wrap);
   - target initialisation and the `AtRest` / `WithTarget` helpers;
-  - target-velocity derivation, including teleport resets and starting in motion.
+  - target-velocity derivation, including teleport resets and starting in motion;
+  - force and torque limits: never above the cap, overshoot under 2% across frequencies and caps (where a plain clamp overshoots by over 50%), underdamped no worse than uncapped, unchanged below the cap, lift kept on a sideways move, a weak engine sinking at its shortfall, moving targets, and 2D and 3D turns (tilted inertia, locked axes).
 - **`yohash.propulsion.entities.tests.editor`** also covers the 3D controllers, derivation and initialisation: exact poles, the shortest turn, quaternion sign flips and the per-step-writer order.
-- **`yohash.propulsion.entities.tests.unityphysics`** compiles only with Unity Physics installed. It measures frequency and damping in the engine for position (also with `SubstepCount` = 2) and for rotation (unequal and tilted principal axes), and checks gravity and gravity factors, the body's own damping adding to the controller's, other impulses, infinite-mass bodies, initial conditions, and the system order.
-- **`yohash.propulsion.entities.tests.physics2d`** compiles only with ECSPhysics2D installed. It runs the backend in a real Entities world against Box2D v3. It measures frequency and damping in the engine, and checks gravity compensation, forces combining with ECSPhysics2D's own `PhysicsForce`, sleeping, moving-target tracking, bodies starting at rest (offset shapes, spawned moving, re-holding) and followers launched in motion.
+- **`yohash.propulsion.entities.tests.unityphysics`** compiles only with Unity Physics installed. It measures frequency and damping in the engine for position (also with `SubstepCount` = 2) and for rotation (unequal and tilted principal axes), and checks gravity and gravity factors, the body's own damping adding to the controller's, other impulses, infinite-mass bodies, initial conditions, the system order, and force and torque limits (a capped step and turn, a weak engine sinking, a push overpowering the cap).
+- **`yohash.propulsion.entities.tests.physics2d`** compiles only with ECSPhysics2D installed. It runs the backend in a real Entities world against Box2D v3. It measures frequency and damping in the engine, and checks gravity compensation, forces combining with ECSPhysics2D's own `PhysicsForce`, sleeping, moving-target tracking, bodies starting at rest (offset shapes, spawned moving, re-holding), followers launched in motion, and force and torque limits.
 
 To run them from the package, add it to your project's `testables`:
 
 ```json
 "testables": ["com.yohash.propulsion.entities"]
 ```
-
-## Roadmap
-
-- **0.3.0:** force and torque limits (`MaxForce`, `MaxTorque`), for actuators that can be overpowered.
 
 ## License
 

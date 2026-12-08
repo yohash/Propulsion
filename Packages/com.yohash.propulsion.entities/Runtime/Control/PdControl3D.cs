@@ -36,15 +36,49 @@ namespace Yohash.Propulsion.Entities
       int subSteps
     )
     {
+      return Acceleration(ref controller, position, velocity, gravity, dt, subSteps, 0f);
+    }
+
+    /// <summary>
+    /// As <see cref="Acceleration(ref PdPosition3D, float3, float3, float3, float, int)"/>, limited
+    /// to the controller's <c>MaxForce</c> for a body of <paramref name="mass"/> (kg): the approach
+    /// speed is limited so the body can still stop in time, and the output is limited to
+    /// MaxForce / mass by scaling back the feedback, keeping the feedforward (gravity compensation
+    /// included) while it fits. See <see cref="PdLimits"/>. Unlimited when MaxForce or
+    /// the mass is 0.
+    /// </summary>
+    public static float3 Acceleration(
+      ref PdPosition3D controller,
+      float3 position,
+      float3 velocity,
+      float3 gravity,
+      float dt,
+      int subSteps,
+      float mass
+    )
+    {
       var gains = controller.Cache.Resolve(controller.Settings, dt, subSteps);
-      return StablePd.Acceleration(
+      float3 feedforward = Feedforward(controller, gravity);
+      float3 acceleration = StablePd.Acceleration(
         gains,
         position,
         velocity,
         controller.TargetPosition,
         controller.TargetVelocity,
-        Feedforward(controller, gravity)
+        feedforward
       );
+      if (!(controller.MaxForce > 0f) || !(mass > 0f)) { return acceleration; }
+
+      float maxAcceleration = controller.MaxForce / mass;
+      acceleration = PdLimits.LimitApproach(
+        acceleration,
+        gains,
+        position - controller.TargetPosition,
+        velocity - controller.TargetVelocity,
+        feedforward,
+        maxAcceleration - math.length(feedforward)
+      );
+      return PdLimits.Clamp(acceleration, feedforward, maxAcceleration);
     }
 
     /// <summary>
@@ -64,10 +98,36 @@ namespace Yohash.Propulsion.Entities
       int subSteps
     )
     {
+      return AngularAcceleration(ref controller, rotation, angularVelocity, dt, subSteps, quaternion.identity, float3.zero);
+    }
+
+    /// <summary>
+    /// As <see cref="AngularAcceleration(ref PdRotation3D, quaternion, float3, float, int)"/>,
+    /// limited to the controller's <c>MaxTorque</c> for a body whose principal moments of inertia
+    /// are <paramref name="inertiaTensor"/> (kg m^2), about axes rotated by
+    /// <paramref name="inertiaTensorRotation"/> in the body's frame (Unity Physics'
+    /// <c>PhysicsMass.InertiaOrientation</c>, PhysX's <c>Rigidbody.inertiaTensorRotation</c>).
+    /// A zero moment is a locked axis: it takes no torque and no part in the limit.
+    ///
+    /// The turning speed is limited so the body can still stop in time, using the torque it takes
+    /// to decelerate about the axis it is turning on, and the output is limited until its torque is at most MaxTorque,
+    /// by scaling back the feedback and keeping the feedforward while it fits. See <see cref="PdLimits"/>. Unlimited
+    /// when MaxTorque is 0 or every moment is 0.
+    /// </summary>
+    public static float3 AngularAcceleration(
+      ref PdRotation3D controller,
+      quaternion rotation,
+      float3 angularVelocity,
+      float dt,
+      int subSteps,
+      quaternion inertiaTensorRotation,
+      float3 inertiaTensor
+    )
+    {
       var gains = controller.Cache.Resolve(controller.Settings, dt, subSteps);
       // a default (all-zero) quaternion would make NaNs; treat it as "no rotation"
       var target = math.normalizesafe(controller.TargetRotation, quaternion.identity);
-      return StablePd.AngularAcceleration(
+      float3 acceleration = StablePd.AngularAcceleration(
         gains,
         rotation,
         angularVelocity,
@@ -75,6 +135,38 @@ namespace Yohash.Propulsion.Entities
         controller.TargetAngularVelocity,
         controller.Feedforward
       );
+      if (!(controller.MaxTorque > 0f) || !math.any(inertiaTensor > 0f)) { return acceleration; }
+
+      // the approach limit, about the axis n of the error. Decelerating about n takes a torque of
+      // |I n| per unit of angular acceleration, more than n.I.n when n isn't a principal axis,
+      // so that is what the braking plan divides by
+      float3 error = MotionMath.ToRotationVector(math.mul(rotation, math.inverse(target)));
+      float errorAngle = math.length(error);
+      if (errorAngle > 1e-6f) {
+        float3 axis = error / errorAngle;
+        float axisInertia = math.length(MotionMath.AngularAccelerationToTorque(axis, rotation, inertiaTensorRotation, inertiaTensor));
+        if (axisInertia > 0f) {
+          acceleration = PdLimits.LimitApproach(
+            acceleration,
+            gains,
+            error,
+            angularVelocity - controller.TargetAngularVelocity,
+            controller.Feedforward,
+            controller.MaxTorque / axisInertia - math.length(controller.Feedforward)
+          );
+        }
+      }
+
+      // the cap, on the torque the body's own inertia turns this into: the feedback is scaled
+      // back first, keeping the feedforward while it fits
+      float3 feedforward = controller.Feedforward;
+      float3 feedback = acceleration - feedforward;
+      float3 feedforwardTorque = MotionMath.AngularAccelerationToTorque(feedforward, rotation, inertiaTensorRotation, inertiaTensor);
+      float3 feedbackTorque = MotionMath.AngularAccelerationToTorque(feedback, rotation, inertiaTensorRotation, inertiaTensor);
+      float s = PdLimits.FeedbackScale(feedforwardTorque, feedbackTorque, controller.MaxTorque);
+      if (s > 0f) { return feedforward + s * feedback; }
+      float torque = math.length(feedforwardTorque);
+      return torque > controller.MaxTorque ? feedforward * (controller.MaxTorque / torque) : feedforward;
     }
 
     /// <summary>

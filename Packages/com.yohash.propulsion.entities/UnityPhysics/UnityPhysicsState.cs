@@ -59,6 +59,24 @@ namespace Yohash.Propulsion.Entities.UnityPhysics
       return step.Gravity * gravityFactor;
     }
 
+    /// <summary>The body's mass (kg), with its scale applied; 0 for an infinite-mass body.</summary>
+    public static float Mass(in PhysicsMass mass, in LocalTransform transform)
+    {
+      var scaled = mass.ApplyScale(transform.Scale);
+      return scaled.InverseMass > 0f ? 1f / scaled.InverseMass : 0f;
+    }
+
+    /// <summary>
+    /// The body's principal moments of inertia (kg m^2), with its scale applied, about the axes
+    /// <c>PhysicsMass.InertiaOrientation</c> gives in the body's frame. A locked axis (infinite
+    /// inertia) is 0.
+    /// </summary>
+    public static float3 Inertia(in PhysicsMass mass, in LocalTransform transform)
+    {
+      float3 inverseInertia = mass.ApplyScale(transform.Scale).InverseInertia;
+      return math.select(float3.zero, 1f / inverseInertia, inverseInertia > 0f);
+    }
+
     /// <summary>
     /// Adds the linear impulse that gives the body <paramref name="acceleration"/> over one step
     /// (mass x acceleration x dt). Bodies with infinite mass are unaffected, as for any impulse.
@@ -67,8 +85,7 @@ namespace Yohash.Propulsion.Entities.UnityPhysics
     {
       var scaled = mass.ApplyScale(transform.Scale);
       if (scaled.InverseMass <= 0f) { return; }
-      float bodyMass = 1f / scaled.InverseMass;
-      velocity.ApplyLinearImpulse(scaled, bodyMass * acceleration * dt);
+      velocity.ApplyLinearImpulse(scaled, Mass(mass, transform) * acceleration * dt);
     }
 
     /// <summary>
@@ -80,11 +97,10 @@ namespace Yohash.Propulsion.Entities.UnityPhysics
     public static void ApplyAngularAcceleration(ref PhysicsVelocity velocity, in PhysicsMass mass, in LocalTransform transform, float3 angularAcceleration, float dt)
     {
       var scaled = mass.ApplyScale(transform.Scale);
-      float3 inverseInertia = scaled.InverseInertia;
-      if (!math.any(inverseInertia > 0f)) { return; }
+      if (!math.any(scaled.InverseInertia > 0f)) { return; }
 
-      // principal moments; an axis with zero inverse inertia is locked: give it no torque
-      float3 inertia = math.select(float3.zero, 1f / inverseInertia, inverseInertia > 0f);
+      // principal moments; a locked axis is 0, so it gets no torque
+      float3 inertia = Inertia(mass, transform);
       float3 torque = MotionMath.AngularAccelerationToTorque(
         angularAcceleration, transform.Rotation, scaled.InertiaOrientation, inertia);
       velocity.ApplyAngularImpulseWorldSpace(scaled, transform.Position, transform.Rotation, torque * dt);

@@ -490,5 +490,114 @@ namespace Yohash.Propulsion.Entities.Tests.Physics2D
       }
       Assert.Less(worst, 2e-3f, "on its target from launch, with no braking transient");
     }
+
+    // ******************************************************************
+    //    FORCE AND TORQUE LIMITS
+    // ******************************************************************
+
+    // a 0.5 m ball of density 1, as Physics2DTestWorld makes it
+    private const float BallMass = math.PI * 0.25f;
+
+    [Test]
+    public void ACappedStepStaysWithinTheCapAndDoesNotOvershoot()
+    {
+      const float maxAcceleration = 5f;
+      var ball = test.CreateBall(float2.zero, gravityScale: 0f);
+      var controller = PdPosition2D.WithTarget(new StablePdSettings(3f, 1f), new float2(10f, 0f), float2.zero);
+      controller.MaxForce = maxAcceleration * BallMass;
+      test.EntityManager.AddComponentData(ball, controller);
+
+      float2 previous = float2.zero;
+      float peak = 0f, furthest = 0f;
+      for (int k = 0; k < 600; k++) {
+        test.Step();
+        float2 velocity = EcsPhysics2DState.LinearVelocity(test.Body(ball));
+        peak = math.max(peak, math.length(velocity - previous) / test.Dt);
+        furthest = math.max(furthest, test.CenterOfMass(ball).x);
+        previous = velocity;
+      }
+      Assert.AreEqual(BallMass, test.Body(ball).mass, 1e-4f);
+      Assert.LessOrEqual(peak, maxAcceleration * 1.01f, "never more than MaxForce");
+      Assert.Less(furthest, 10.2f, "no overshoot past 2%");
+      Assert.AreEqual(10f, test.CenterOfMass(ball).x, 1e-2f);
+    }
+
+    [Test]
+    public void ACappedSidewaysMoveKeepsItsLift()
+    {
+      // the cap scales back the feedback, never the gravity compensation: a hovering ball moved
+      // 5 m sideways by a 1.4 x weight engine holds its altitude
+      var start = new float2(0f, 5f);
+      var ball = test.CreateBall(start, gravityScale: 1f);
+      float gravity = -test.Physics.GetWorld(0).gravity.y;
+      var controller = PdPosition2D.WithTarget(new StablePdSettings(3f, 1f), start + new float2(5f, 0f), float2.zero, compensateGravity: true);
+      controller.MaxForce = 1.4f * BallMass * gravity;
+      test.EntityManager.AddComponentData(ball, controller);
+
+      float lowest = start.y;
+      for (int k = 0; k < 300; k++) {
+        test.Step();
+        lowest = math.min(lowest, test.CenterOfMass(ball).y);
+      }
+      Assert.Greater(lowest, start.y - 1e-2f, "no sinking during the move");
+      Assert.Less(math.length(test.CenterOfMass(ball) - controller.TargetPosition), 1e-2f);
+    }
+
+    [Test]
+    public void AnEngineThatCantCarryTheWeightSinksAtTheShortfall()
+    {
+      // MaxForce is 80% of the ball's weight: it pushes up with all of it, and sinks at 0.2 g
+      var start = new float2(0f, 5f);
+      var ball = test.CreateBall(start, gravityScale: 1f);
+      float gravity = -test.Physics.GetWorld(0).gravity.y;
+      var controller = PdPosition2D.WithTarget(new StablePdSettings(2f, 1f), start, float2.zero, compensateGravity: true);
+      controller.MaxForce = 0.8f * BallMass * gravity;
+      test.EntityManager.AddComponentData(ball, controller);
+
+      for (int k = 0; k < 10; k++) { test.Step(); }
+      float before = EcsPhysics2DState.LinearVelocity(test.Body(ball)).y;
+      for (int k = 0; k < 60; k++) { test.Step(); }
+      float after = EcsPhysics2DState.LinearVelocity(test.Body(ball)).y;
+      Assert.AreEqual(-0.2f * gravity * 60f * test.Dt, after - before, 0.01f * gravity);
+    }
+
+    [Test]
+    public void APushStrongerThanTheCapOverpowersIt()
+    {
+      // a 2 N push against a 1 N engine: it is pushed away at (2 - 1) / m
+      var ball = test.CreateBall(float2.zero, gravityScale: 0f);
+      var controller = PdPosition2D.WithTarget(new StablePdSettings(2f, 1f), float2.zero, float2.zero);
+      controller.MaxForce = 1f;
+      test.EntityManager.AddComponentData(ball, controller);
+      test.EntityManager.AddComponentData(ball, PhysicsForce.CreateCentralForce(new float2(2f, 0f)));
+
+      for (int k = 0; k < 120; k++) { test.Step(); }
+      float before = EcsPhysics2DState.LinearVelocity(test.Body(ball)).x;
+      for (int k = 0; k < 60; k++) { test.Step(); }
+      float after = EcsPhysics2DState.LinearVelocity(test.Body(ball)).x;
+      Assert.AreEqual(60f * test.Dt / BallMass, after - before, 0.02f * 60f * test.Dt / BallMass);
+    }
+
+    [Test]
+    public void ACappedTurnStaysWithinTheTorqueAndDoesNotOvershoot()
+    {
+      const float maxAngularAcceleration = 4f, step = 3f;
+      var ball = test.CreateBall(float2.zero, gravityScale: 0f);
+      var controller = PdRotation2D.WithTarget(new StablePdSettings(3f, 1f), step);
+      controller.MaxTorque = maxAngularAcceleration * 0.5f * BallMass * 0.25f;   // m r^2 / 2
+      test.EntityManager.AddComponentData(ball, controller);
+
+      float previous = 0f, peak = 0f, furthest = 0f;
+      for (int k = 0; k < 360; k++) {
+        test.Step();
+        float angularVelocity = EcsPhysics2DState.AngularVelocity(test.Body(ball));
+        peak = math.max(peak, math.abs(angularVelocity - previous) / test.Dt);
+        furthest = math.max(furthest, test.Angle(ball));
+        previous = angularVelocity;
+      }
+      Assert.LessOrEqual(peak, maxAngularAcceleration * 1.01f, "never more than MaxTorque");
+      Assert.Less(furthest, step * 1.02f, "no overshoot past 2%");
+      Assert.AreEqual(step, test.Angle(ball), 1e-3f);
+    }
   }
 }

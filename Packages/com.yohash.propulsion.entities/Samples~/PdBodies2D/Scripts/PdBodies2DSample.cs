@@ -9,7 +9,7 @@ using PhysicsMaterial = ECSPhysics2D.PhysicsMaterial;
 namespace Yohash.Propulsion.Entities.Samples
 {
   /// <summary>
-  /// Sample: four ECSPhysics2D bodies under gravity, each driven by forces from Propulsion's PD
+  /// Sample: five ECSPhysics2D bodies under gravity, each driven by forces from Propulsion's PD
   /// controllers while other forces act on them too. It shows both ways to start a controller:
   /// <c>AtRest</c> (hold wherever the body is) and <c>WithTarget</c> (start with the targets
   /// given, e.g. already in motion).
@@ -33,6 +33,11 @@ namespace Yohash.Propulsion.Entities.Samples
   ///            each hit knocks it aside and sets it spinning, and it has to wrestle its way
   ///            back. A rotation controller keeps it facing the point it's chasing, so it also
   ///            turns back from that spin and points where it's going.
+  ///   Lifter:  far left, a box with a weak engine: MaxForce 14 N for its 9.8 N weight, and
+  ///            MaxTorque 0.3 N m. Every 4 seconds its target jumps 5 m up or down and its
+  ///            heading 90 degrees. Its stiff gains (3 Hz) ask for far more than it has, so it
+  ///            climbs and turns as hard as it can, and starts braking in time to arrive
+  ///            without overshooting.
   ///
   /// The bodies are created in code, like ECSPhysics2D's spawners, so the scene only needs a
   /// camera and this component. Turn on <b>ECS Physics 2D > Debug Draw Enabled</b> to see them.
@@ -91,6 +96,19 @@ namespace Yohash.Propulsion.Entities.Samples
       em.AddComponentData(missile, PdRotation2D.WithTarget(new StablePdSettings(3f, 1f), aim));
       AddHistories(em, missile);
       em.AddComponentData(missile, new SampleChase { Target = follower, Offset = hoverOffset });
+
+      // lifter: a weak engine (MaxForce 14 N for its 1 kg) and motor (MaxTorque 0.3 N m). Its
+      // target jumps 5 m every 4 seconds; with stiff gains, the caps shape how it gets there.
+      var lifterStart = new float2(-8.5f, -2f);
+      var lifter = CreateBox(em, lifterStart);
+      var lift = PdPosition2D.AtRest(new StablePdSettings(3f, 1f));
+      lift.MaxForce = 14f;
+      em.AddComponentData(lifter, lift);
+      var turn = PdRotation2D.AtRest(new StablePdSettings(4f, 1f));
+      turn.MaxTorque = 0.3f;
+      em.AddComponentData(lifter, turn);
+      AddHistories(em, lifter);
+      em.AddComponentData(lifter, new SampleTarget { Mode = SampleTargetMode.Lift, Center = lifterStart, Radius = 5f, Period = 8f });
     }
 
     // angularVelocity is in rad/s; ECSPhysics2D hands InitialAngularVelocity to Unity's 2D physics,

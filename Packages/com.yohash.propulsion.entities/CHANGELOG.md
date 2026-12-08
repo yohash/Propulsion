@@ -5,6 +5,28 @@ All notable changes to this package will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-07
+
+Force and torque limits.
+
+### Added
+
+- `MaxForce` on `PdPosition2D` / `PdPosition3D` and `MaxTorque` on `PdRotation2D` / `PdRotation3D`: the strength of the body's engine or motor, in N and N m. 0 (the default) is unlimited, so existing controllers are unchanged.
+  - The approach speed is limited to what the capped acceleration can still stop from. On a 10 m step, critically damped, a capped controller overshoots by under 2%, where a plain clamp overshoots by 50 to 90% (2 to 6 Hz, caps of 2 and 10 m/s²). Underdamped (0.3 to 0.7), it never overshoots more than uncapped.
+  - The output, gravity compensation and feedforward included, is then limited to the cap by scaling back the feedback, keeping the feedforward while it fits: a hovering body moving sideways holds its altitude, an engine that can't carry its weight sinks at the shortfall, and a push stronger than the cap overpowers it.
+  - Below the cap, the output is exactly the uncapped controller's.
+  - The 3D torque cap uses the body's principal inertia and axes, and plans its braking with the torque it takes to decelerate about the turn's axis; locked axes play no part.
+  - Entities only for now: Propulsion Core and the MonoBehaviour package have no limits yet.
+- `PdLimits`, and `PdControl2D` / `PdControl3D` overloads taking the body's mass and inertia. The existing overloads stay unlimited.
+- Both backends pass each body's mass and inertia (scaled, in Unity Physics).
+- **Max Force** and **Max Torque** in `PdBody2DAuthoring` and `PdBody3DAuthoring`.
+- Samples: a capped lifter in 2D and 3D, climbing 5 m and turning 90 degrees every 4 seconds.
+- Tests: the limits in EditMode, and in both engines.
+
+### Changed
+
+- ECSPhysics2D: a sleeping body's wake check is judged without `MaxForce`, so a weak engine resting on its target stays asleep.
+
 ## [0.2.0] - 2026-12-06
 
 The Unity Physics (3D) backend, alongside ECSPhysics2D.

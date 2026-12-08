@@ -13,7 +13,8 @@ namespace Yohash.Propulsion.Entities.Physics2D
   ///      second to radians per second, and the world's timestep and sub-step count;
   ///   2. ask <see cref="PdControl2D"/> for the angular acceleration (gains solved for that
   ///      timestep and sub-step count, and cached);
-  ///   3. <c>ApplyTorque(rotational inertia x angular acceleration)</c>.
+  ///   3. <c>ApplyTorque(rotational inertia x angular acceleration)</c>, within the
+  ///      controller's <see cref="PdRotation2D.MaxTorque"/>, if it has one.
   ///
   /// The torque is <b>added</b> to Box2D's accumulator, so it combines with every other torque
   /// on the body. A sleeping body is left asleep while its torque would be negligible.
@@ -49,18 +50,20 @@ namespace Yohash.Propulsion.Entities.Physics2D
         var world = physics.GetWorld(worldIndex);
         var body = bodyComponent.ValueRO.Body;
 
+        float inertia = EcsPhysics2DState.RotationalInertia(body);
         float angularAcceleration = PdControl2D.AngularAcceleration(
           ref controller.ValueRW,
           EcsPhysics2DState.Angle(body),
           EcsPhysics2DState.AngularVelocity(body),
           dt,
-          EcsPhysics2DState.SubSteps(world)
+          EcsPhysics2DState.SubSteps(world),
+          inertia
         );
 
         if (!body.awake && math.abs(angularAcceleration) < SleepingAccelerationThreshold) {
           continue;
         }
-        body.ApplyTorque(EcsPhysics2DState.RotationalInertia(body) * angularAcceleration);
+        body.ApplyTorque(inertia * angularAcceleration);
       }
     }
   }

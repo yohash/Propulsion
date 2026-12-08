@@ -27,6 +27,7 @@ namespace Yohash.Propulsion.Entities
           new StablePdSettings(authoring.PositionFrequency, authoring.PositionDamping),
           authoring.CompensateGravity
         );
+        controller.MaxForce = authoring.MaxForce;
         controller.TargetPosition = position;   // informational until the first step
         AddComponent(entity, controller);
         if (authoring.DerivePositionTargetVelocity) {
@@ -38,6 +39,7 @@ namespace Yohash.Propulsion.Entities
         var controller = PdRotation2D.AtRest(
           new StablePdSettings(authoring.RotationFrequency, authoring.RotationDamping)
         );
+        controller.MaxTorque = authoring.MaxTorque;
         controller.TargetAngle = angle;   // informational until the first step
         AddComponent(entity, controller);
         if (authoring.DeriveRotationTargetVelocity) {

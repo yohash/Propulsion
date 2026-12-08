@@ -37,6 +37,10 @@ namespace Yohash.Propulsion.Entities
     [Tooltip("Cancel this body's gravity exactly (world gravity x gravity factor), so it holds its target with no sag. Only gravity is cancelled; every other force still acts.")]
     public bool CompensateGravity = true;
 
+    [Tooltip("The most force the controller may apply, in newtons: the strength of the body's engine. 0 is unlimited. With a cap, the body plans its approach so it can still stop in time, and arrives without overshooting. Gravity compensation counts against it: a cap below the body's weight can't hold it up.")]
+    [Min(0f)]
+    public float MaxForce = 0f;
+
     [Tooltip("Derive the target's velocity from how far the target moves each step (adds PdPositionHistory3D). Turn off if your code sets TargetVelocity itself: while on, it OVERWRITES TargetVelocity every step.")]
     public bool DerivePositionTargetVelocity = true;
 
@@ -51,6 +55,10 @@ namespace Yohash.Propulsion.Entities
     [Tooltip("Damping ratio of the rotation response: 1 is critically damped. The body's own angular damping adds to it.")]
     [Min(0f)]
     public float RotationDamping = 1f;
+
+    [Tooltip("The most torque the controller may apply, in newton metres. 0 is unlimited. With a cap, the body plans its turn so it can still stop in time, and arrives without overshooting.")]
+    [Min(0f)]
+    public float MaxTorque = 0f;
 
     [Tooltip("Derive the target's angular velocity from how far the target orientation turns each step (adds PdRotationHistory3D). Turn off if your code sets TargetAngularVelocity itself: while on, it OVERWRITES it every step.")]
     public bool DeriveRotationTargetVelocity = true;
