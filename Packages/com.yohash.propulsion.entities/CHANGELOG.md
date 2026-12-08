@@ -5,6 +5,12 @@ All notable changes to this package will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Documented
+
+- [How the force and torque limits work](Documentation~/force-and-torque-limits.md): the capped control step with diagrams, and a ledger of every approximation it makes, the best case, and the cost of each. Linked from the README.
+
 ## [0.3.0] - 2026-12-07
 
 Force and torque limits.
