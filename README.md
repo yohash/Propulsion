@@ -23,7 +23,7 @@ Unity can't resolve a package's git-hosted dependencies by itself, so install th
 2. **Your physics package:** ECSPhysics2D for 2D (`https://github.com/yohash/ECSPhysics2D.git#upm`), and/or Unity Physics for 3D (`com.unity.physics`, from Unity's registry: **+ > Add package by name...**)
 3. **Propulsion Entities:** `https://github.com/yohash/Propulsion.git#upm-entities`
 
-Pin releases with tags instead, e.g. `#core-v0.1.0` and `#entities-v0.2.0`. Entities, Burst and Mathematics come from Unity's registry automatically.
+Pin releases with tags instead, e.g. `#core-v0.2.0` and `#entities-v0.4.0`. Entities 0.4.0 needs Core 0.2.0 or newer. Entities, Burst and Mathematics come from Unity's registry automatically.
 
 ## Quick start
 
