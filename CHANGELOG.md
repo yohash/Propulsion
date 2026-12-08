@@ -15,7 +15,7 @@ Force and torque limits.
   - The approach speed is limited to what the capped acceleration can still stop from. On a 10 m step, critically damped, a capped controller overshoots by under 2%, where a plain clamp overshoots by 50 to 90% (2 to 6 Hz, caps of 2 and 10 m/s²). Underdamped (0.3 to 0.7), it never overshoots more than uncapped.
   - The output, gravity compensation and feedforward included, is then limited to the cap by scaling back the feedback, keeping the feedforward while it fits: a hovering body moving sideways holds its altitude, an engine that can't carry its weight sinks at the shortfall, and a push stronger than the cap overpowers it.
   - Below the cap, the output is exactly the uncapped controller's.
-  - The 3D torque cap uses the body's principal inertia and axes; locked axes play no part.
+  - The 3D torque cap uses the body's principal inertia and axes, and plans its braking with the torque it takes to decelerate about the turn's axis; locked axes play no part.
   - Entities only for now: Propulsion Core and the MonoBehaviour package have no limits yet.
 - `PdLimits`, and `PdControl2D` / `PdControl3D` overloads taking the body's mass and inertia. The existing overloads stay unlimited.
 - Both backends pass each body's mass and inertia (scaled, in Unity Physics).

@@ -109,8 +109,8 @@ namespace Yohash.Propulsion.Entities
     /// <c>PhysicsMass.InertiaOrientation</c>, PhysX's <c>Rigidbody.inertiaTensorRotation</c>).
     /// A zero moment is a locked axis: it takes no torque and no part in the limit.
     ///
-    /// The turning speed is limited so the body can still stop in time, using its inertia about
-    /// the axis it is turning on, and the output is limited until its torque is at most MaxTorque,
+    /// The turning speed is limited so the body can still stop in time, using the torque it takes
+    /// to decelerate about the axis it is turning on, and the output is limited until its torque is at most MaxTorque,
     /// by scaling back the feedback and keeping the feedforward while it fits. See <see cref="PdLimits"/>. Unlimited
     /// when MaxTorque is 0 or every moment is 0.
     /// </summary>
@@ -137,12 +137,14 @@ namespace Yohash.Propulsion.Entities
       );
       if (!(controller.MaxTorque > 0f) || !math.any(inertiaTensor > 0f)) { return acceleration; }
 
-      // the approach limit, about the axis of the error, with the inertia about that axis
+      // the approach limit, about the axis n of the error. Decelerating about n takes a torque of
+      // |I n| per unit of angular acceleration, more than n.I.n when n isn't a principal axis,
+      // so that is what the braking plan divides by
       float3 error = MotionMath.ToRotationVector(math.mul(rotation, math.inverse(target)));
       float errorAngle = math.length(error);
       if (errorAngle > 1e-6f) {
         float3 axis = error / errorAngle;
-        float axisInertia = math.dot(axis, MotionMath.AngularAccelerationToTorque(axis, rotation, inertiaTensorRotation, inertiaTensor));
+        float axisInertia = math.length(MotionMath.AngularAccelerationToTorque(axis, rotation, inertiaTensorRotation, inertiaTensor));
         if (axisInertia > 0f) {
           acceleration = PdLimits.LimitApproach(
             acceleration,
