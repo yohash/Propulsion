@@ -13,6 +13,8 @@ Each backend lives in its own assembly, which compiles only when its physics pac
 
 Requires Unity 6 (6000.3) or newer and Entities 1.4.4 or newer.
 
+**Documentation:** this README covers setup and behaviour. [How the force and torque limits work](Documentation~/force-and-torque-limits.md) goes deeper: the capped control step with diagrams, and a ledger of every place it approximates the physically exact response.
+
 ## Installation
 
 Unity can't resolve a package's git-hosted dependencies by itself, so install them first, in this order. Use **+ > Add package from git URL...** in the Package Manager:
@@ -164,6 +166,8 @@ The cap is part of the control law, not a clamp on its output:
 - **3D torque** is capped on the torque the body's own inertia turns the output into, and the approach plans with the torque it takes to decelerate about the axis the body is turning on (`|I·n|`, which is more than the inertia about that axis when it isn't a principal axis). Locked axes play no part.
 - **In code,** the backends call the `PdControl2D` / `PdControl3D` overloads that take the body's mass (and inertia); the overloads without them are unlimited. `PdLimits` holds the maths.
 - **Entities only, for now.** Propulsion Core's `StablePd` and the MonoBehaviour package have no limits yet.
+
+**In depth:** [How the force and torque limits work](Documentation~/force-and-torque-limits.md) walks through each step with diagrams, and has a ledger of every approximation the controller makes, what the best case would be, and what each one costs.
 
 ## Units and conventions
 
