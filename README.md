@@ -23,7 +23,7 @@ In the Package Manager, choose **+ > Add package from git URL...** and enter:
 https://github.com/yohash/Propulsion.git#upm-core
 ```
 
-Pin a release with its tag instead, e.g. `#core-v0.1.0`. Unity installs the `com.unity.mathematics` dependency automatically.
+Pin a release with its tag instead, e.g. `#core-v0.2.0`. Unity installs the `com.unity.mathematics` dependency automatically.
 
 ## StablePd
 
