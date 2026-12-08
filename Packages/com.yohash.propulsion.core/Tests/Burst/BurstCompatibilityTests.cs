@@ -16,8 +16,8 @@ namespace Yohash.Propulsion.Core.Tests.Burst
   /// </summary>
   public class BurstCompatibilityTests
   {
-    private const int ScalarCount = 8;
-    private const int VectorCount = 4;
+    private const int ScalarCount = 11;
+    private const int VectorCount = 6;
 
     [BurstCompile(CompileSynchronously = true)]
     private struct ControllersJob : IJob
@@ -72,6 +72,19 @@ namespace Yohash.Propulsion.Core.Tests.Burst
       vectors[2] = MotionMath.AngularAccelerationToTorque(vectors[1], rotation, quaternion.AxisAngle(new float3(1f, 0f, 0f), 0.7f), new float3(1f, 4f, 12f));
       vectors[3] = MotionMath.ToRotationVector(MotionMath.Integrate(rotation, new float3(1f, 0f, 2f), 0.02f))
         + MotionMath.AngularVelocity(rotation, target, 0.02f);
+
+      // the limits, with inputs where the cap and the approach limit both engage
+      var hover = new float3(0f, 9.81f, 0f);
+      scalars[8] = PdLimits.ApproachSpeedLimit(10f, 4f) + PdLimits.FeedbackScale(hover, new float3(20f, 0f, 0f), 14f);
+      scalars[9] = PdLimits.Clamp(30f, 2f, 10f)
+        + PdLimits.LimitApproach(StablePd.Acceleration(gains, 10f, 0f, 0f, 0f, 0f), gains, 10f, 0f, 0f, 3f);
+      float2 error2 = new float2(10f, -4f);
+      float2 limited2 = PdLimits.LimitApproach(StablePd.Acceleration(gains, error2, float2.zero, float2.zero, float2.zero, hover.xy), gains, error2, float2.zero, hover.xy, 4f);
+      scalars[10] = PdLimits.Clamp(limited2, hover.xy, 14f).x + PdLimits.ClampMagnitude(new float2(30f, -40f), 5f).y;
+      float3 error3 = new float3(10f, 0f, -4f);
+      float3 limited3 = PdLimits.LimitApproach(StablePd.Acceleration(gains, error3, float3.zero, float3.zero, float3.zero, hover), gains, error3, float3.zero, hover, 4f);
+      vectors[4] = PdLimits.Clamp(limited3, hover, 14f);
+      vectors[5] = PdLimits.ClampMagnitude(new float3(0f, 30f, -40f), 5f) + limited3;
     }
 
     [Test]
