@@ -164,8 +164,8 @@ The cap is part of the control law, not a clamp on its output:
 - **Below the cap, nothing changes.** Errors small enough to need less than the cap get exactly the tuned frequency and damping.
 - **Everything counts against it,** gravity compensation and `Feedforward` included. When the output is over the cap, the feedback is scaled back first: the feedforward is kept in full while it fits, so a hovering body moving sideways keeps all its lift and holds its altitude. Only a feedforward larger than the cap is itself scaled down. So a body whose engine can't carry its weight pushes up with all it has and sinks at the shortfall, and one that catches extra weight (or a harder push than its cap) is overpowered and drifts, then recovers if it can.
 - **3D torque** is capped on the torque the body's own inertia turns the output into, and the approach plans with the torque it takes to decelerate about the axis the body is turning on (`|I·n|`, which is more than the inertia about that axis when it isn't a principal axis). Locked axes play no part.
-- **In code,** the backends call the `PdControl2D` / `PdControl3D` overloads that take the body's mass (and inertia); the overloads without them are unlimited. `PdLimits` holds the maths.
-- **Entities only, for now.** Propulsion Core's `StablePd` and the MonoBehaviour package have no limits yet.
+- **In code,** the backends call the `PdControl2D` / `PdControl3D` overloads that take the body's mass (and inertia); the overloads without them are unlimited. The maths is Propulsion Core's `PdLimits`.
+- **Outside ECS,** any code calling Propulsion Core's `StablePd` can cap its output the same way: see the core's README, **PdLimits**. The MonoBehaviour package (`com.yohash.propulsion`) has no limits yet.
 
 **In depth:** [How the force and torque limits work](Documentation~/force-and-torque-limits.md) walks through each step with diagrams, and has a ledger of every approximation the controller makes, what the best case would be, and what each one costs.
 

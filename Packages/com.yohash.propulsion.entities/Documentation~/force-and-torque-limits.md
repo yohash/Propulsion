@@ -9,6 +9,8 @@ This page walks through what a controller does when it has a `MaxForce` or `MaxT
 
 Everything else that approximates is listed in [the ledger](#the-ledger).
 
+The maths is Propulsion Core's `PdLimits` (in the core since 0.2.0), so it applies to any `StablePd` controller; this package wires it to the physics engines. The core's README shows how to call it directly.
+
 Figures are for a 1 kg body with a 14 N engine (the samples' lifter) unless stated, as of 0.3.0.
 
 ## The control step
@@ -137,9 +139,9 @@ Every place the control step departs from the best physically accurate response,
 | Move times, and the 80% vs 100% margin | An offline model, not a test. Approximate. |
 | The 3D sweep and the 35% figure | A one-off sweep during development, before the fix shipped |
 
-The tests are in `Tests/Editor` (`PdLimitsTests`, `PdControlLimits2DTests`, `PdControlLimits3DTests`) and in the two engine test assemblies.
+The tests are `PdLimitsTests` in Propulsion Core's `Tests/Editor`, `PdControlLimits2DTests` and `PdControlLimits3DTests` in this package's `Tests/Editor`, and the two engine test assemblies.
 
 ## Possible improvements
 
 - **A direction-aware braking budget.** Using `a_brake(u)` above, with `u` the braking direction, costs one square root per body. In the offline model it makes sideways moves and climbs about 27% faster, with overshoot of 0.3% or less.
-- **Limits in Propulsion Core.** `PdLimits` is pure Unity.Mathematics, but it lives in this package for now, so the core and the MonoBehaviour package have no limits yet.
+- **Limits in the MonoBehaviour package.** `PdLimits` is in Propulsion Core, but `com.yohash.propulsion` doesn't build on the core yet, so its controllers have no limits.
