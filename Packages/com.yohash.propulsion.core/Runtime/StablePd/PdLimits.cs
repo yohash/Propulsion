@@ -1,11 +1,11 @@
 using Unity.Mathematics;
-using Yohash.Propulsion.Core;
 
-namespace Yohash.Propulsion.Entities
+namespace Yohash.Propulsion.Core
 {
   /// <summary>
-  /// The maths behind <c>MaxForce</c> and <c>MaxTorque</c>: limits a controller's output to what
-  /// its actuator can deliver, without the overshoot a plain clamp causes.
+  /// Limits a <see cref="StablePd"/> controller's output to what its actuator can deliver (a
+  /// maximum force or torque, as an acceleration), without the overshoot a plain clamp causes.
+  /// Propulsion Entities' <c>MaxForce</c> and <c>MaxTorque</c> are built on it.
   ///
   /// THE PROBLEM WITH A PLAIN CLAMP
   ///
