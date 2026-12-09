@@ -2,7 +2,7 @@
 
 Stable PD control for Unity ECS physics bodies, in 2D and 3D. Add a component, set a target, and the body is pushed towards it by **forces** (in Unity Physics, the equivalent impulses), with exactly the frequency and damping you ask for. They are added to what the physics engine already applies, never overwriting anything, so they combine with everything else in the scene: gravity, contacts, explosions, force fields and your own systems. Knock a controlled body away and it recovers at its tuned rate; push it steadily and it leans into the push like a spring.
 
-All the maths comes from [Propulsion Core](../com.yohash.propulsion.core). This package holds the components, authoring and per-engine systems.
+All the maths comes from [Propulsion Core](https://github.com/yohash/Propulsion/blob/main/Packages/com.yohash.propulsion.core/README.md). This package holds the components, authoring and per-engine systems.
 
 | Physics backend | Status | Compiles when installed |
 |---|---|---|
