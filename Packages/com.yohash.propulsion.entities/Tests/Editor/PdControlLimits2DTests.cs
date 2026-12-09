@@ -85,7 +85,9 @@ namespace Yohash.Propulsion.Entities.Tests
       foreach (float frequency in new[] { 2f, 4f, 6f }) {
         foreach (float maxAcceleration in new[] { 2f, 10f }) {
           var result = PositionStep(new StablePdSettings(frequency, 1f), maxAcceleration, 1f, new float2(10f, 0f), 30f, plainClamp: true);
-          Assert.Greater(result.Overshoot, 0.5f, $"{frequency} Hz, cap {maxAcceleration} m/s^2");
+          // measured: 60.4% (2 Hz, cap 10) to 92.7% (6 Hz, cap 2)
+          Assert.Greater(result.Overshoot, 0.59f, $"{frequency} Hz, cap {maxAcceleration} m/s^2");
+          Assert.Less(result.Overshoot, 0.94f, $"{frequency} Hz, cap {maxAcceleration} m/s^2");
         }
       }
     }

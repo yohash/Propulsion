@@ -1,8 +1,8 @@
 {
   "name": "com.yohash.propulsion.core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "displayName": "Propulsion Core",
-  "description": "The Burst-compatible math core of the Propulsion Toolkit, over Unity.Mathematics. StablePd matches a target position or rotation (1, 2 or 3 axes) with a physically parameterized response (frequency in Hz, damping ratio), solved exactly for the physics engine's integrator, including sub-stepping engines, and unconditionally stable. Pid provides a bounded throttle with an integral term. No dependency on UnityEngine physics, Entities or any physics package.",
+  "description": "The Burst-compatible math core of the Propulsion Toolkit, over Unity.Mathematics. StablePd matches a target position or rotation (1, 2 or 3 axes) with a physically parameterized response (frequency in Hz, damping ratio), solved exactly for the physics engine's integrator, including sub-stepping engines, and unconditionally stable. PdLimits caps its output at a maximum force or torque without the overshoot a plain clamp causes. Pid provides a bounded throttle with an integral term. No dependency on UnityEngine physics, Entities or any physics package.",
   "unity": "6000.3",
   "documentationUrl": "https://github.com/yohash/Propulsion/blob/main/Packages/com.yohash.propulsion.core/README.md",
   "changelogUrl": "https://github.com/yohash/Propulsion/blob/main/Packages/com.yohash.propulsion.core/CHANGELOG.md",

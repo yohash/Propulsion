@@ -5,11 +5,26 @@ All notable changes to this package will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-08
+
+The force and torque limits' maths moves to Propulsion Core 0.2.0, and the limits get their own documentation page.
+It contains a breaking API change: see **Migrating from 0.3** below.
+
+### Migrating from 0.3
+
+| 0.3 | 0.4 |
+|---|---|
+| `Yohash.Propulsion.Entities.PdLimits` | `Yohash.Propulsion.Core.PdLimits`: update Propulsion Core to 0.2.0 first, then add `using Yohash.Propulsion.Core;` |
+
+### Changed
+
+- `PdLimits` moved to Propulsion Core 0.2.0, unchanged, as `Yohash.Propulsion.Core.PdLimits`, so any `StablePd` controller can be capped the same way. Behaviour is identical. Code calling it with `using Yohash.Propulsion.Core;` (which `StablePdSettings` already needs) compiles unchanged; code naming `Yohash.Propulsion.Entities.PdLimits` must switch namespace. Its tests moved with it.
+- Requires Propulsion Core 0.2.0: update the core before this package.
 
 ### Documented
 
 - [How the force and torque limits work](Documentation~/force-and-torque-limits.md): the capped control step with diagrams, and a ledger of every approximation it makes, the best case, and the cost of each. Linked from the README.
+- A plain clamp overshoots by 60 to 93% on the documented 10 m steps, not 50 to 90% as 0.3.0's README said. `APlainClampWouldOvershoot` now checks both ends.
 
 ## [0.3.0] - 2026-12-07
 

@@ -9,6 +9,8 @@ This page walks through what a controller does when it has a `MaxForce` or `MaxT
 
 Everything else that approximates is listed in [the ledger](#the-ledger).
 
+The maths is Propulsion Core's `PdLimits` (in the core since 0.2.0), so it applies to any `StablePd` controller; this package wires it to the physics engines. The core's README shows how to call it directly.
+
 Figures are for a 1 kg body with a 14 N engine (the samples' lifter) unless stated, as of 0.3.0.
 
 ## The control step
@@ -47,7 +49,7 @@ Scaling the whole output instead would also scale away the gravity compensation.
 
 ## The approach limit and its braking budget
 
-**Why it's needed.** Clipping a stiff controller's output makes it brake too late. On a 10 m step, critically damped at 2–6 Hz with caps of 2 and 10 m/s², a plain clamp overshoots by 50–90%.
+**Why it's needed.** Clipping a stiff controller's output makes it brake too late. On a 10 m step, critically damped at 2–6 Hz with caps of 2 and 10 m/s², a plain clamp overshoots by 60–93%.
 
 **The rewrite.** The PD law can be written as a velocity command:
 
@@ -128,18 +130,18 @@ Every place the control step departs from the best physically accurate response,
 
 | Figure | Source |
 |---|---|
-| Overshoot under 2% critically damped (1–6 Hz, caps 2–50 m/s²) | `ACappedStepNeverExceedsTheCapAndDoesNotOvershoot` |
-| Underdamped (0.3–0.7) never worse than uncapped | `AnUnderdampedCapNeverOvershootsMoreThanUncapped` |
-| Plain clamp over 50% | `APlainClampWouldOvershoot` |
+| Overshoot under 2% critically damped (1–6 Hz, caps 2–50 m/s²) | `ACappedStepNeverExceedsTheCapAndDoesNotOvershoot`, and `ACappedStepNeverExceedsTheCapAndOvershootsUnderTwoPercent` in Propulsion Core |
+| Underdamped (0.3–0.7) never worse than uncapped | `AnUnderdampedCapNeverOvershootsMoreThanUncapped`, in this package and in Propulsion Core |
+| Plain clamp 60–93% | `APlainClampWouldOvershoot`, and `APlainClampOvershootsBy60To93Percent` in Propulsion Core |
 | Weak engine sinking at the shortfall | `AnEngineThatCantCarryTheWeightSinksAtTheShortfall`, in EditMode and both engines |
 | Altitude held on a sideways move | `ACappedSidewaysMoveKeepsItsGravityCompensation`, and `ACappedSidewaysMoveKeepsItsLift` in both engines |
 | Off-axis 3D turns | `ATurnOffThePrincipalAxesBrakesInTime` |
 | Move times, and the 80% vs 100% margin | An offline model, not a test. Approximate. |
 | The 3D sweep and the 35% figure | A one-off sweep during development, before the fix shipped |
 
-The tests are in `Tests/Editor` (`PdLimitsTests`, `PdControlLimits2DTests`, `PdControlLimits3DTests`) and in the two engine test assemblies.
+The tests are `PdLimitsTests` and `PdLimitsResponseTests` in Propulsion Core's `Tests/Editor`, `PdControlLimits2DTests` and `PdControlLimits3DTests` in this package's `Tests/Editor`, and the two engine test assemblies.
 
 ## Possible improvements
 
-- **A direction-aware braking budget.** Using `a_brake(u)` above, with `u` the braking direction, costs one square root per body. In the offline model it makes sideways moves and climbs about 27% faster, with overshoot of 0.3% or less.
-- **Limits in Propulsion Core.** `PdLimits` is pure Unity.Mathematics, but it lives in this package for now, so the core and the MonoBehaviour package have no limits yet.
+- **A direction-aware braking budget.** Using `a_brake(u)` above, with `u` the braking direction, makes sideways moves and climbs from rest about 25–30% faster in an offline model, with overshoot under 0.15%. Used as it is, though, it isn't safe: when the body moves across the approach line, or the controller corrects across it, the brake doesn't push along `u`, and the model overshoots by up to 100%. [Issue #12](https://github.com/yohash/Propulsion/issues/12) has the data and a version that falls back to today's budget in those cases.
+- **Limits in the MonoBehaviour package.** `PdLimits` is in Propulsion Core, but `com.yohash.propulsion` doesn't build on the core yet, so its controllers have no limits.

@@ -1,8 +1,7 @@
 using NUnit.Framework;
 using Unity.Mathematics;
-using Yohash.Propulsion.Core;
 
-namespace Yohash.Propulsion.Entities.Tests
+namespace Yohash.Propulsion.Core.Tests
 {
   public class PdLimitsTests
   {
