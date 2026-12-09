@@ -49,7 +49,7 @@ Scaling the whole output instead would also scale away the gravity compensation.
 
 ## The approach limit and its braking budget
 
-**Why it's needed.** Clipping a stiff controller's output makes it brake too late. On a 10 m step, critically damped at 2–6 Hz with caps of 2 and 10 m/s², a plain clamp overshoots by 50–90%.
+**Why it's needed.** Clipping a stiff controller's output makes it brake too late. On a 10 m step, critically damped at 2–6 Hz with caps of 2 and 10 m/s², a plain clamp overshoots by 60–93%.
 
 **The rewrite.** The PD law can be written as a velocity command:
 
@@ -130,16 +130,16 @@ Every place the control step departs from the best physically accurate response,
 
 | Figure | Source |
 |---|---|
-| Overshoot under 2% critically damped (1–6 Hz, caps 2–50 m/s²) | `ACappedStepNeverExceedsTheCapAndDoesNotOvershoot` |
-| Underdamped (0.3–0.7) never worse than uncapped | `AnUnderdampedCapNeverOvershootsMoreThanUncapped` |
-| Plain clamp over 50% | `APlainClampWouldOvershoot` |
+| Overshoot under 2% critically damped (1–6 Hz, caps 2–50 m/s²) | `ACappedStepNeverExceedsTheCapAndDoesNotOvershoot`, and `ACappedStepNeverExceedsTheCapAndOvershootsUnderTwoPercent` in Propulsion Core |
+| Underdamped (0.3–0.7) never worse than uncapped | `AnUnderdampedCapNeverOvershootsMoreThanUncapped`, in this package and in Propulsion Core |
+| Plain clamp 60–93% | `APlainClampWouldOvershoot`, and `APlainClampOvershootsBy60To93Percent` in Propulsion Core |
 | Weak engine sinking at the shortfall | `AnEngineThatCantCarryTheWeightSinksAtTheShortfall`, in EditMode and both engines |
 | Altitude held on a sideways move | `ACappedSidewaysMoveKeepsItsGravityCompensation`, and `ACappedSidewaysMoveKeepsItsLift` in both engines |
 | Off-axis 3D turns | `ATurnOffThePrincipalAxesBrakesInTime` |
 | Move times, and the 80% vs 100% margin | An offline model, not a test. Approximate. |
 | The 3D sweep and the 35% figure | A one-off sweep during development, before the fix shipped |
 
-The tests are `PdLimitsTests` in Propulsion Core's `Tests/Editor`, `PdControlLimits2DTests` and `PdControlLimits3DTests` in this package's `Tests/Editor`, and the two engine test assemblies.
+The tests are `PdLimitsTests` and `PdLimitsResponseTests` in Propulsion Core's `Tests/Editor`, `PdControlLimits2DTests` and `PdControlLimits3DTests` in this package's `Tests/Editor`, and the two engine test assemblies.
 
 ## Possible improvements
 

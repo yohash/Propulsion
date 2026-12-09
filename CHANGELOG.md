@@ -17,6 +17,7 @@ The force and torque limits' maths moves to Propulsion Core 0.2.0, and the limit
 ### Documented
 
 - [How the force and torque limits work](Documentation~/force-and-torque-limits.md): the capped control step with diagrams, and a ledger of every approximation it makes, the best case, and the cost of each. Linked from the README.
+- A plain clamp overshoots by 60 to 93% on the documented 10 m steps, not 50 to 90% as 0.3.0's README said. `APlainClampWouldOvershoot` now checks both ends.
 
 ## [0.3.0] - 2026-12-07
 
