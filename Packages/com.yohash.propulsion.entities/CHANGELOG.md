@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.4.0] - 2026-12-08
 
 The force and torque limits' maths moves to Propulsion Core 0.2.0, and the limits get their own documentation page.
+It contains a breaking API change: see **Migrating from 0.3** below.
+
+### Migrating from 0.3
+
+| 0.3 | 0.4 |
+|---|---|
+| `Yohash.Propulsion.Entities.PdLimits` | `Yohash.Propulsion.Core.PdLimits`: update Propulsion Core to 0.2.0 first, then add `using Yohash.Propulsion.Core;` |
 
 ### Changed
 
