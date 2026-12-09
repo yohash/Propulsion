@@ -10,7 +10,7 @@ namespace Yohash.Propulsion.Core
   /// THE PROBLEM WITH A PLAIN CLAMP
   ///
   /// A stiff controller asks for hard braking just before the target. Clamped, it can't brake
-  /// that hard, so it overshoots: by 50 to 90% on a 10 m step, critically damped, at 2 to 6 Hz
+  /// that hard, so it overshoots: by 60 to 93% on a 10 m step, critically damped, at 2 to 6 Hz
   /// with caps of 2 and 10 m/s^2.
   ///
   /// WHAT THIS DOES INSTEAD

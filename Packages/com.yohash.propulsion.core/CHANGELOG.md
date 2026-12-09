@@ -16,6 +16,7 @@ Force and torque limits: `PdLimits`, moved from Propulsion Entities.
   - `Clamp` caps the output, scaling back the feedback first so the feedforward (e.g. gravity compensation) is kept in full; `FeedbackScale` gives the scale factor on its own, e.g. for torques; `ClampMagnitude` is a plain length clamp.
   - `float`, `float2` and `float3` overloads. Burst-compatible, no exceptions.
 - Its EditMode tests, also moved from Propulsion Entities, and all ten functions in the Burst test job.
+- `PdLimitsResponseTests`, measuring the README's figures on a capped 10 m step: under 2% overshoot critically damped, never worse than uncapped underdamped, and a plain clamp's 60 to 93% for comparison.
 - The README's **PdLimits** section: usage, what the cap guarantees, and how to cap 3D torque.
 
 ## [0.1.0] - 2026-11-25
