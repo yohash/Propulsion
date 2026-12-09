@@ -117,7 +117,7 @@ float3 force = mass * acceleration;
 - **Damping 0:** the approach limit needs a damper, so it returns the output unchanged and only the cap applies.
 - **3D rotation** caps torque, so both steps change. Plan the approach with the deceleration the cap allows about the turn axis `n`, `maxTorque / |I·n| − |feedforward|` (`|I·n|` is more than the inertia about `n` when `n` isn't a principal axis). Then cap with `FeedbackScale` on the feedforward and the feedback, each turned into a torque with `MotionMath.AngularAccelerationToTorque`. Propulsion Entities' `PdControl3D.AngularAcceleration` does exactly this.
 
-**In depth:** [How the force and torque limits work](../com.yohash.propulsion.entities/Documentation~/force-and-torque-limits.md), in Propulsion Entities, walks through each step with diagrams, and has a ledger of every approximation the capped controller makes, what the best case would be, and what each one costs.
+**In depth:** [How the force and torque limits work](https://github.com/yohash/Propulsion/blob/main/Packages/com.yohash.propulsion.entities/Documentation~/force-and-torque-limits.md), in Propulsion Entities, walks through each step with diagrams, and has a ledger of every approximation the capped controller makes, what the best case would be, and what each one costs.
 
 ## Pid
 
