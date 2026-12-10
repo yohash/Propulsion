@@ -23,7 +23,7 @@ Unity can't resolve a package's git-hosted dependencies by itself, so install th
 2. **Your physics package:** ECSPhysics2D for 2D (`https://github.com/yohash/ECSPhysics2D.git#upm`), and/or Unity Physics for 3D (`com.unity.physics`, from Unity's registry: **+ > Add package by name...**)
 3. **Propulsion Entities:** `https://github.com/yohash/Propulsion.git#upm-entities`
 
-Pin releases with tags instead, e.g. `#core-v0.2.0` and `#entities-v0.4.0`. Entities 0.4.0 needs Core 0.2.0 or newer. Entities, Burst and Mathematics come from Unity's registry automatically.
+Pin releases with tags instead, e.g. `#core-v0.2.0` and `#entities-v0.4.1`. Entities 0.4 needs Core 0.2.0 or newer. Entities, Burst and Mathematics come from Unity's registry automatically.
 
 ## Quick start
 
@@ -163,7 +163,7 @@ The cap is part of the control law, not a clamp on its output:
 - **It plans its approach.** Clamping a stiff controller's output makes it brake too late: a 10 m step, critically damped at 2 to 6 Hz with caps of 2 and 10 m/s², overshoots by 60 to 93%. Instead, the speed it approaches its target at is limited to what the capped force can still stop from, over the remaining distance (with a 20% margin). On a 10 m step at 1 to 6 Hz with caps of 2 to 50 m/s², a critically damped controller then overshoots by under 2%, and an underdamped one (damping 0.3 to 0.7) never by more than it would uncapped.
 - **Below the cap, nothing changes.** Errors small enough to need less than the cap get exactly the tuned frequency and damping.
 - **Everything counts against it,** gravity compensation and `Feedforward` included. When the output is over the cap, the feedback is scaled back first: the feedforward is kept in full while it fits, so a hovering body moving sideways keeps all its lift and holds its altitude. Only a feedforward larger than the cap is itself scaled down. So a body whose engine can't carry its weight pushes up with all it has and sinks at the shortfall, and one that catches extra weight (or a harder push than its cap) is overpowered and drifts, then recovers if it can.
-- **3D torque** is capped on the torque the body's own inertia turns the output into, and the approach plans with the torque it takes to decelerate about the axis the body is turning on (`|I·n|`, which is more than the inertia about that axis when it isn't a principal axis). Locked axes play no part.
+- **3D torque** is capped on the torque the body's own inertia turns the output into, and the approach plans with the deceleration the cap allows about the axis the body is turning on, `MaxTorque / |I·n| − |Feedforward|` (`|I·n|` is more than the inertia about that axis when it isn't a principal axis). Locked axes play no part.
 - **In code,** the backends call the `PdControl2D` / `PdControl3D` overloads that take the body's mass (and inertia); the overloads without them are unlimited. The maths is Propulsion Core's `PdLimits`.
 - **Outside ECS,** any code calling Propulsion Core's `StablePd` can cap its output the same way: see the core's README, **PdLimits**. The MonoBehaviour package (`com.yohash.propulsion`) has no limits yet.
 

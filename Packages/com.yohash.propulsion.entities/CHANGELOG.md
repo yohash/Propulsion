@@ -5,6 +5,14 @@ All notable changes to this package will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2026-12-10
+
+Documentation only.
+
+### Documented
+
+- 3D rotation's approach limit: the README, the limits page and `PdControl3D.AngularAcceleration`'s summary now describe it as the deceleration the cap allows about the turn axis, `MaxTorque / |I·n| − |Feedforward|`. They called `|I·n|` "the torque it takes" and left out the feedforward. Behaviour is unchanged.
+
 ## [0.4.0] - 2026-12-08
 
 The force and torque limits' maths moves to Propulsion Core 0.2.0, and the limits get their own documentation page.

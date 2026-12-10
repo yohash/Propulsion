@@ -109,10 +109,12 @@ namespace Yohash.Propulsion.Entities
     /// <c>PhysicsMass.InertiaOrientation</c>, PhysX's <c>Rigidbody.inertiaTensorRotation</c>).
     /// A zero moment is a locked axis: it takes no torque and no part in the limit.
     ///
-    /// The turning speed is limited so the body can still stop in time, using the torque it takes
-    /// to decelerate about the axis it is turning on, and the output is limited until its torque is at most MaxTorque,
-    /// by scaling back the feedback and keeping the feedforward while it fits. See <see cref="PdLimits"/>. Unlimited
-    /// when MaxTorque is 0 or every moment is 0.
+    /// The turning speed is limited so the body can still stop in time, using the deceleration the
+    /// cap allows about the axis n it is turning on: MaxTorque / |I n| minus |Feedforward| (|I n|
+    /// is more than the inertia about n when n isn't a principal axis). The output is then limited
+    /// until its torque is at most MaxTorque, by scaling back the feedback and keeping the
+    /// feedforward while it fits. See <see cref="PdLimits"/>. Unlimited when MaxTorque is 0 or
+    /// every moment is 0.
     /// </summary>
     public static float3 AngularAcceleration(
       ref PdRotation3D controller,
