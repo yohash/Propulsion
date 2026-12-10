@@ -1,6 +1,6 @@
 {
   "name": "com.yohash.propulsion.entities",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "displayName": "Propulsion Entities",
   "description": "Stable PD control for Unity ECS physics bodies, in 2D and 3D, built on Propulsion Core. Components drive a body's position and rotation towards targets with a physically parameterized response (frequency in Hz, damping ratio), applied as forces or impulses that combine with everything else acting on the body, optionally within a force and torque limit. Backends compile only when their physics package is installed: ECSPhysics2D (com.ecsphysics2d.core) for 2D, Unity Physics (com.unity.physics) for 3D. Install com.yohash.propulsion.core first.",
   "unity": "6000.3",
