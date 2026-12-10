@@ -89,7 +89,7 @@ The bound is bang-bang: full thrust, then full braking, arriving exactly. Planni
 
 ### In 3D rotation
 
-The approach plans with `MaxTorque / |I·n|`, where `n` is the axis of the error. Decelerating about `n` at rate `α` takes a torque of `α·|I·n|`. That is more than the inertia about `n` (`nᵀI n`) whenever `n` isn't a principal axis.
+The approach plans with `MaxTorque / |I·n| − |Feedforward|`, where `n` is the axis of the error: the deceleration the cap allows about `n`, minus what the feedforward uses, as in the linear case. Decelerating about `n` at rate `α` takes a torque of `α·|I·n|`. That is more than the inertia about `n` (`nᵀI n`) whenever `n` isn't a principal axis.
 
 Before release the plan used `nᵀI n`, which over-promised braking. The 20% margin hid this up to a ratio `|I·n| / nᵀI n` of 1.25 (= 1/0.8). Beyond that, turns overshot by up to 35% on elongated bodies.
 
